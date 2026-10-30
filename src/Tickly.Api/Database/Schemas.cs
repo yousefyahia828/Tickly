@@ -1,0 +1,10 @@
+﻿namespace Tickly.Api.Database;
+
+public static class Schemas
+{
+    public const string Auth = "auth";
+    public const string Messaging = "messaging";
+    public const string Todos = "todos";
+    public const string Quartz = "qrtz";
+    public const string Notifications = "notifications";
+}
