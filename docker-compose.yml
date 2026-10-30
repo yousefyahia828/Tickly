@@ -1,0 +1,86 @@
+name: tickly
+
+services:
+  tickly.api:
+    image: ${DOCKER_REGISTRY-}tickly
+    container_name: api
+    build:
+      context: .
+      dockerfile: src/Tickly.Api/Dockerfile
+    ports:
+      - "5000:8080"
+      - "5001:8081"
+    environment:
+      - ConnectionStrings__Database=Host=database;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};
+      - Jwt__Secret=${JWT_SECRET}
+      - Email__Username=${EMAIL_USERNAME}
+      - Email__Password=${EMAIL_PASSWORD}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://aspire-dashboard:18889
+      - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+      # - OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp-gateway-prod-us-east-3.grafana.net/otlp
+      # - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      # - OTEL_EXPORTER_OTLP_HEADERS=Authorization=Basic ${GRAFANA_ACCESS_TOKEN}
+    depends_on:
+      tickly.database:
+        condition: service_healthy
+    networks:
+      - tickly-network
+
+  tickly.database:
+    image: postgres:18.6-alpine
+    container_name: database
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}" ]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    networks:
+      - tickly-network
+
+  tickly.pgadmin:
+    image: dpage/pgadmin4:9.17
+    container_name: pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      tickly.database:
+        condition: service_healthy
+    networks:
+      - tickly-network
+
+  tickly.aspire-dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:9.0
+    container_name: aspire-dashboard
+    environment:
+      DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+    ports:
+      - "18888:18888"
+    networks:
+      - tickly-network
+
+volumes:
+  postgres_data:
+    name: tickly_postgres_data
+  pgadmin_data:
+    name: tickly_pgadmin_data
+
+networks:
+  tickly-network:
+    name: tickly-network
+    driver: bridge
