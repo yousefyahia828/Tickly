@@ -14,6 +14,7 @@ public sealed class TodoItem : Entity
     public DateTime CreatedOnUtc { get; private init; }
     public DateTime DueOnUtc { get; private set; }
     public DateTime? CompletedOnUtc { get; private set; }
+    public TimeSpan DueWindow { get; private set; }
 
     // Due-soon reminder (fires once)
     public DateTime ReminderOnUtc { get; private set; }
@@ -30,7 +31,7 @@ public sealed class TodoItem : Entity
         Priority priority,
         DateTime utcNow,
         DateTime dueOnUtc,
-        double reminderThreshold = 0.8)
+        double reminderThreshold)
     {
         var item = new TodoItem
         {
@@ -39,9 +40,9 @@ public sealed class TodoItem : Entity
             Title = title,
             Description = description,
             Priority = priority,
-            CreatedOnUtc = utcNow
+            CreatedOnUtc = utcNow,
         };
-        item.Reschedule(dueOnUtc, reminderThreshold);
+        item.Reschedule(utcNow, dueOnUtc, reminderThreshold);
         item.Raise(new TodoItemCreatedDomainEvent(item.Id));
         return item;
     }
@@ -53,10 +54,14 @@ public sealed class TodoItem : Entity
         Priority = priority;
     }
 
-    public void Reschedule(DateTime dueOnUtc, double reminderThreshold = 0.8)
+    public void Reschedule(
+        DateTime utcNow,
+        DateTime dueOnUtc,
+        double reminderThreshold)
     {
         DueOnUtc = dueOnUtc;
-        ReminderOnUtc = CreatedOnUtc + (dueOnUtc - CreatedOnUtc) * reminderThreshold;
+        DueWindow = dueOnUtc - utcNow;
+        ReminderOnUtc = CreatedOnUtc + DueWindow * reminderThreshold;
         ReminderSentOnUtc = null;
         ResetOverdueReminders();
 
@@ -79,13 +84,16 @@ public sealed class TodoItem : Entity
         }
     }
 
-    public void Reopen(DateTime dueOnUtc, double remiderThreshold)
+    public void Reopen(
+        DateTime utcNow,
+        double remiderThreshold,
+        DateTime? dueOnUtc = null)
     {
         if (IsCompleted)
         {
             IsCompleted = false;
             CompletedOnUtc = null;
-            Reschedule(dueOnUtc, remiderThreshold);
+            Reschedule(utcNow, dueOnUtc ?? utcNow + DueWindow, remiderThreshold);
             ResetOverdueReminders();
         }
     }

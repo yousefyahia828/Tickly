@@ -12,16 +12,14 @@ public static class Create
         string Title,
         string? Description,
         int Priority,
-        DateTime DueOnUtc,
-        double ReminderThreshold = 0.8);
+        DateTime DueOnUtc);
 
     internal sealed record Command(
         Guid UserId,
         string Title,
         string? Description,
         int Priority,
-        DateTime DueOnUtc,
-        double ReminderThreshold = 0.8) : ICommand<Guid>;
+        DateTime DueOnUtc) : ICommand<Guid>;
 
     internal sealed class Validator : FailFastValidator<Command>
     {
@@ -47,17 +45,16 @@ public static class Create
                         _todoSettings.MinimumOverdueIntervalInMinutes))
                 .WithMessage(
                     $"Duo date must be at least {_todoSettings.MinimumOverdueIntervalInMinutes} minute in the future");
-
-            RuleFor(x => x.ReminderThreshold)
-                .Must(x => x > 0 && x < 1)
-                .WithMessage("Reminder thresold must be a decimal value beteen 0 and 1");
         }
     }
 
     internal sealed class Handler(
         ApplicationDbContext dbContext,
-        IDateTimeProvider dateTimeProvider) : ICommandHandler<Command, Guid>
+        IDateTimeProvider dateTimeProvider,
+        IOptions<TodoSettings> todoSettingOptions) : ICommandHandler<Command, Guid>
     {
+        private readonly TodoSettings _todoSettings = todoSettingOptions.Value;
+
         public async Task<Result<Guid>> Handle(
             Command command,
             CancellationToken cancellationToken)
@@ -80,7 +77,7 @@ public static class Create
                 command.Priority.FromIndexOrDefault(Priority.Medium),
                 dateTimeProvider.UtcNow,
                 command.DueOnUtc,
-                command.ReminderThreshold);
+                _todoSettings.ReminderThreshold);
 
             await dbContext.TodoItems.AddAsync(todoItem, cancellationToken);
             await dbContext.SaveChangesAsync(cancellationToken);

@@ -34,7 +34,10 @@ internal static class Mappings
         Guid userId,
         Guid todoItemId)
     {
-        return new(userId, todoItemId, request.DueOnUtc, request.ReminderThreshold);
+        return new(
+            userId,
+            todoItemId,
+            request.DueOnUtc);
     }
 
     public static Reopen.Command ToCommand(
@@ -42,6 +45,9 @@ internal static class Mappings
        Guid userId,
        Guid todoItemId)
     {
-        return new(userId, todoItemId, request.DueOnUtc, request.ReminderThreshold);
+        return new(
+            userId,
+            todoItemId,
+            request.DueOnUtc);
     }
 }

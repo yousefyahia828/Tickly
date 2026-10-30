@@ -6,15 +6,12 @@ namespace Tickly.Api.Todos.Features;
 
 public static class Reopen
 {
-    public sealed record Request(
-        DateTime DueOnUtc,
-        double ReminderThreshold = 0.8);
+    public sealed record Request(DateTime? DueOnUtc);
 
     internal sealed record Command(
         Guid UserId,
         Guid TodoItemId,
-        DateTime DueOnUtc,
-        double ReminderThreshold = 0.8) : ICommand;
+        DateTime? DueOnUtc) : ICommand;
 
     internal sealed class Validator : FailFastValidator<Command>
     {
@@ -30,18 +27,19 @@ public static class Reopen
                 .Must(x =>
                     x >= dateTimeProvider.UtcNow.AddMinutes(
                         _todoSettings.MinimumOverdueIntervalInMinutes))
+                .When(x => x.DueOnUtc.HasValue)
                 .WithMessage(
                     $"Duo date must be at least {_todoSettings.MinimumOverdueIntervalInMinutes} minute in the future");
-
-            RuleFor(x => x.ReminderThreshold)
-                .Must(x => x > 0 && x < 1)
-                .WithMessage("Reminder thresold must be a decimal value beteen 0 and 1");
         }
     }
 
     internal sealed class Handler(
-        ApplicationDbContext dbContext) : ICommandHandler<Command>
+        ApplicationDbContext dbContext,
+        IDateTimeProvider dateTimeProvider,
+        IOptions<TodoSettings> todoSettingsOptions) : ICommandHandler<Command>
     {
+        private readonly TodoSettings _todoSettings = todoSettingsOptions.Value;
+
         public async Task<Result> Handle(
             Command command,
             CancellationToken cancellationToken)
@@ -60,7 +58,10 @@ public static class Reopen
                 return TodoItemErrors.NotCompleted;
             }
 
-            todoItem.Reopen(command.DueOnUtc, command.ReminderThreshold);
+            todoItem.Reopen(
+                utcNow: dateTimeProvider.UtcNow,
+                remiderThreshold: _todoSettings.ReminderThreshold,
+                command.DueOnUtc);
 
             await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -74,12 +75,13 @@ public static class Reopen
         {
             app.MapPost("todos/{id:guid}/reopen", async (
                 Guid id,
-                [FromBody] Request request,
+                [FromBody] Request? request,
                 IUserContext userContext,
                 ISender sender,
                 CancellationToken cancellation) =>
             {
-                var command = request.ToCommand(userContext.UserId, id);
+                var command = request?.ToCommand(userContext.UserId, id)
+                    ?? new Command(userContext.UserId, id, null);
 
                 var result = await sender.Send(command, cancellation);
 

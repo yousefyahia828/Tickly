@@ -6,15 +6,12 @@ namespace Tickly.Api.Todos.Features;
 
 public static class Reschedule
 {
-    public sealed record Request(
-        DateTime DueOnUtc,
-        double ReminderThreshold = 0.8);
+    public sealed record Request(DateTime DueOnUtc);
 
     internal sealed record Command(
         Guid UserId,
         Guid TodoItemId,
-        DateTime DueOnUtc,
-        double ReminderThreshold = 0.8) : ICommand;
+        DateTime DueOnUtc) : ICommand;
 
     internal sealed class Validator : FailFastValidator<Command>
     {
@@ -32,16 +29,16 @@ public static class Reschedule
                         _todoSettings.MinimumOverdueIntervalInMinutes))
                 .WithMessage(
                     $"Duo date must be at least {_todoSettings.MinimumOverdueIntervalInMinutes} minute in the future");
-
-            RuleFor(x => x.ReminderThreshold)
-                .Must(x => x > 0 && x < 1)
-                .WithMessage("Reminder thresold must be a decimal value beteen 0 and 1");
         }
     }
 
     internal sealed class Handler(
-        ApplicationDbContext dbContext) : ICommandHandler<Command>
+        ApplicationDbContext dbContext,
+        IDateTimeProvider dateTimeProvider,
+        IOptions<TodoSettings> todoSettingsOptions) : ICommandHandler<Command>
     {
+        private readonly TodoSettings _todoSettings = todoSettingsOptions.Value;
+
         public async Task<Result> Handle(
             Command command,
             CancellationToken cancellationToken)
@@ -55,7 +52,10 @@ public static class Reschedule
                 return TodoItemErrors.NotFound(command.TodoItemId);
             }
 
-            todoItem.Reschedule(command.DueOnUtc, command.ReminderThreshold);
+            todoItem.Reschedule(
+                utcNow: dateTimeProvider.UtcNow,
+                dueOnUtc: command.DueOnUtc,
+                reminderThreshold: _todoSettings.ReminderThreshold);
 
             await dbContext.SaveChangesAsync(cancellationToken);
 

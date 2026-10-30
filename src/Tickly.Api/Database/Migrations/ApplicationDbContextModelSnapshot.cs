@@ -159,6 +159,10 @@ namespace Tickly.Api.Database.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("due_on_utc");
 
+                    b.Property<TimeSpan>("DueWindow")
+                        .HasColumnType("interval")
+                        .HasColumnName("due_window");
+
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_completed");
