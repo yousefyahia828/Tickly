@@ -1,4 +1,6 @@
-﻿namespace Tickly.Api.Users.Features.Info;
+﻿using Npgsql;
+
+namespace Tickly.Api.Users.Features.Info;
 
 public static class VerifyPendingEmail
 {
@@ -32,11 +34,24 @@ public static class VerifyPendingEmail
                 return UserErrors.NoPendingEmailFound;
             }
 
+            if (await dbContext.Users.AnyAsync(
+                u => u.Email == user.PendingEmail && u.Id != user.Id, cancellationToken))
+            {
+                return UserErrors.EmailNotUnique;
+            }
+
             user.Email = user.PendingEmail;
             user.PendingEmail = null;
 
-            dbContext.EmailVerificationTokens.Remove(token);
-            await dbContext.SaveChangesAsync(cancellationToken);
+            try
+            {
+                dbContext.EmailVerificationTokens.Remove(token);
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
+            {
+                return UserErrors.EmailNotUnique;
+            }
 
             return Unit.Value;
         }
