@@ -209,17 +209,14 @@ namespace Tickly.Api.Database.Migrations
                     b.HasKey("Id")
                         .HasName("pk_todo_items");
 
-                    b.HasIndex("DueOnUtc")
-                        .HasDatabaseName("ix_todo_items_due_active")
-                        .HasFilter("is_completed = false");
-
                     b.HasIndex("SearchVector")
                         .HasDatabaseName("ix_todo_items_search_vector");
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchVector"), "GIN");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_todo_items_user_id");
+                    b.HasIndex("UserId", "DueOnUtc")
+                        .HasDatabaseName("ix_todo_items_due_active")
+                        .HasFilter("is_completed = false");
 
                     b.ToTable("todo_items", "todos");
                 });

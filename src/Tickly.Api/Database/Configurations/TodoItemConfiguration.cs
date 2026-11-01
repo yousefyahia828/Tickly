@@ -35,7 +35,7 @@ internal sealed class TodoItemConfiguration : IEntityTypeConfiguration<TodoItem>
 
         builder.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).IsRequired();
 
-        builder.HasIndex(t => t.DueOnUtc)
+        builder.HasIndex(t => new { t.UserId, t.DueOnUtc })
             .HasFilter("is_completed = false")
             .HasDatabaseName("ix_todo_items_due_active");
     }
