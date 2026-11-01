@@ -7,6 +7,7 @@ public static class GetById
         string Title,
         string? Description,
         string Priority,
+        string Status,
         DateTime CreatedOnUtc,
         DateTime DueOnUtc,
         bool IsCompleted,
@@ -15,12 +16,15 @@ public static class GetById
     public sealed record Query(Guid UserId, Guid TodoItemId) : IQuery<Response>;
 
     internal sealed class Handler(
-        ApplicationDbContext dbContext) : IQueryHandler<Query, Response>
+        ApplicationDbContext dbContext,
+        IDateTimeProvider dateTimeProvider) : IQueryHandler<Query, Response>
     {
         public async Task<Result<Response>> Handle(
             Query query,
             CancellationToken cancellationToken)
         {
+            var now = dateTimeProvider.UtcNow;
+
             var todoItem = await dbContext.TodoItems
                 .AsNoTracking()
                 .Where(t => t.Id == query.TodoItemId && t.UserId == query.UserId)
@@ -29,6 +33,10 @@ public static class GetById
                     t.Title,
                     t.Description,
                     t.Priority.ToString(),
+                    t.IsCompleted ? nameof(TodoStatus.Completed)
+                        : t.DueOnUtc <= now ? nameof(TodoStatus.Overdue)
+                        : t.ReminderOnUtc <= now ? nameof(TodoStatus.DueSoon)
+                        : nameof(TodoStatus.Pending),
                     t.CreatedOnUtc,
                     t.DueOnUtc,
                     t.IsCompleted,
