@@ -6,7 +6,7 @@ namespace Tickly.Api.Todos.Features;
 
 public static class Get
 {
-    public enum StatusFilter { All, Active, Completed, Overdue, DueSoon }
+    public enum StatusFilter { All, Active, Completed, Pending, Overdue, DueSoon }
     public enum SortBy { DueDate, Priority, CreatedOn, Relevance }
     public enum SortDirection { Asc, Desc }
 
@@ -75,6 +75,7 @@ public static class Get
             {
                 StatusFilter.Active => todos.Where(t => !t.IsCompleted),
                 StatusFilter.Completed => todos.Where(t => t.IsCompleted),
+                StatusFilter.Pending => todos.Where(t => !t.IsCompleted && t.ReminderOnUtc > now),
                 StatusFilter.DueSoon => todos.Where(t => !t.IsCompleted && now >= t.ReminderOnUtc && t.DueOnUtc > now),
                 StatusFilter.Overdue => todos.Where(t => !t.IsCompleted && t.DueOnUtc <= now),
                 _ => todos
