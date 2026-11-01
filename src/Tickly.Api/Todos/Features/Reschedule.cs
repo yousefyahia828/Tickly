@@ -1,6 +1,6 @@
-﻿using FluentValidation;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
+using Tickly.Api.Todos.Extensions;
 
 namespace Tickly.Api.Todos.Features;
 
@@ -15,20 +15,12 @@ public static class Reschedule
 
     internal sealed class Validator : FailFastValidator<Command>
     {
-        private readonly TodoSettings _todoSettings;
-
         public Validator(
             IDateTimeProvider dateTimeProvider,
             IOptions<TodoSettings> todoSettingsOptions)
         {
-            _todoSettings = todoSettingsOptions.Value;
-
             RuleFor(x => x.DueOnUtc)
-                .Must(x =>
-                    x >= dateTimeProvider.UtcNow.AddMinutes(
-                        _todoSettings.MinimumOverdueIntervalInMinutes))
-                .WithMessage(
-                    $"Duo date must be at least {_todoSettings.MinimumOverdueIntervalInMinutes} minute in the future");
+                .MustBeFarEnoughFromNow(dateTimeProvider, todoSettingsOptions.Value);
         }
     }
 
