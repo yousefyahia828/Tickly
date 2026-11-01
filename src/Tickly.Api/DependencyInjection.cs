@@ -51,7 +51,10 @@ public static class DependencyInjection
             services.AddProblemDetails();
 
             services.ConfigureHttpJsonOptions(options =>
-                options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull);
+            {
+                options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+                options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+            });
 
             return services;
         }

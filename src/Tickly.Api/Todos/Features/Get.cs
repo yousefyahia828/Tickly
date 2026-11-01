@@ -2,13 +2,19 @@
 using Microsoft.AspNetCore.Mvc;
 using NpgsqlTypes;
 using System.Linq.Expressions;
+using System.Text.Json.Serialization;
 
 namespace Tickly.Api.Todos.Features;
 
 public static class Get
 {
+    [JsonConverter(typeof(JsonStringEnumConverter))]
     public enum StatusFilter { All, Active, Pending, DueSoon, Overdue, Completed }
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
     public enum SortBy { DueDate, Priority, CreatedOn, Relevance }
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
     public enum SortDirection { Asc, Desc }
 
     public sealed record Response(
