@@ -1,6 +1,7 @@
 ﻿using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using NpgsqlTypes;
+using System.Linq.Expressions;
 
 namespace Tickly.Api.Todos.Features;
 
@@ -54,6 +55,10 @@ public static class Get
         ApplicationDbContext dbContext,
         IDateTimeProvider dateTimeProvider) : IQueryHandler<Query, PagedResult<Response>>
     {
+        private static readonly Expression<Func<TodoItem, int>> PriorityRank = t =>
+            t.Priority == Priority.High ? 2 :
+            t.Priority == Priority.Medium ? 1 : 0;
+
         public async Task<Result<PagedResult<Response>>> Handle(
             Query query,
             CancellationToken cancellationToken)
@@ -95,8 +100,8 @@ public static class Get
                 (SortBy.Relevance, _) => todos.OrderByDescending(t =>
                     EF.Property<NpgsqlTsVector>(t, "SearchVector")
                         .Rank(EF.Functions.WebSearchToTsQuery(query.SearchTerms!))),
-                (SortBy.Priority, true) => todos.OrderByDescending(t => t.Priority),
-                (SortBy.Priority, false) => todos.OrderBy(t => t.Priority),
+                (SortBy.Priority, true) => todos.OrderByDescending(PriorityRank),
+                (SortBy.Priority, false) => todos.OrderBy(PriorityRank),
                 (SortBy.CreatedOn, true) => todos.OrderByDescending(t => t.CreatedOnUtc),
                 (SortBy.CreatedOn, false) => todos.OrderBy(t => t.CreatedOnUtc),
                 (_, true) => todos.OrderByDescending(t => t.DueOnUtc),
