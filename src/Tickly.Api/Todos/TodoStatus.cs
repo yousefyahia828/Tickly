@@ -1,4 +1,4 @@
-﻿namespace Tickly.Api.Todos.Features;
+﻿namespace Tickly.Api.Todos;
 
 public enum TodoStatus
 {
