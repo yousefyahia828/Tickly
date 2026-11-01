@@ -15,6 +15,7 @@ public static class Get
         string Title,
         string? Description,
         string Priority,
+        string Status,
         DateTime CreatedOnUtc,
         DateTime DueOnUtc,
         bool IsCompleted,
@@ -110,6 +111,10 @@ public static class Get
                 t.Title,
                 t.Description,
                 t.Priority.ToString(),
+                t.IsCompleted ? nameof(TodoStatus.Completed)
+                    : t.DueOnUtc <= now ? nameof(TodoStatus.Overdue)
+                    : t.ReminderOnUtc <= now ? nameof(TodoStatus.DueSoon)
+                    : nameof(TodoStatus.Pending),
                 t.CreatedOnUtc,
                 t.DueOnUtc,
                 t.IsCompleted,
