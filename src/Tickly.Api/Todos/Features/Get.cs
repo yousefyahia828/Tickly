@@ -7,7 +7,7 @@ namespace Tickly.Api.Todos.Features;
 
 public static class Get
 {
-    public enum StatusFilter { All, Active, Completed, Pending, Overdue, DueSoon }
+    public enum StatusFilter { All, Active, Pending, DueSoon, Overdue, Completed }
     public enum SortBy { DueDate, Priority, CreatedOn, Relevance }
     public enum SortDirection { Asc, Desc }
 
