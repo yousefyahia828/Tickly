@@ -46,7 +46,7 @@ public static class Update
                 return TodoItemErrors.NotFound(command.TodoItemId);
             }
 
-            if (todoItem.IsScored)
+            if (await ScoredTodoLock.IsLockedAsync(dbContext, todoItem, cancellationToken))
             {
                 return TodoItemErrors.ScoredTodoIsLocked;
             }
