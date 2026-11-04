@@ -66,7 +66,7 @@ public sealed class TodoItem : Entity
     {
         DueOnUtc = dueOnUtc;
         DueWindow = dueOnUtc - utcNow;
-        ReminderOnUtc = CreatedOnUtc + DueWindow * reminderThreshold;
+        ReminderOnUtc = utcNow + DueWindow * reminderThreshold;
         ReminderSentOnUtc = null;
         ResetOverdueReminders();
 
