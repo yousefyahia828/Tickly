@@ -16,6 +16,9 @@ public sealed class TodoItem : Entity
     public DateTime? CompletedOnUtc { get; private set; }
     public TimeSpan DueWindow { get; private set; }
 
+    // Scored todos are locked: no edits, no reschedule, no reopen, no delete.
+    public bool IsScored { get; private init; }
+
     // Due-soon reminder (fires once)
     public DateTime ReminderOnUtc { get; private set; }
     public DateTime? ReminderSentOnUtc { get; private set; }
@@ -31,7 +34,8 @@ public sealed class TodoItem : Entity
         Priority priority,
         DateTime utcNow,
         DateTime dueOnUtc,
-        double reminderThreshold)
+        double reminderThreshold,
+        bool isScored = false)
     {
         var item = new TodoItem
         {
@@ -41,6 +45,7 @@ public sealed class TodoItem : Entity
             Description = description,
             Priority = priority,
             CreatedOnUtc = utcNow,
+            IsScored = isScored
         };
         item.Reschedule(utcNow, dueOnUtc, reminderThreshold);
         item.Raise(new TodoItemCreatedDomainEvent(item.Id));

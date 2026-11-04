@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Tickly.Api.Common.Extensions;
 using Tickly.Api.Notifications;
+using Tickly.Api.Scoring;
 using Tickly.Api.Todos;
 
 namespace Tickly.Api.BackgroundJobs;
@@ -18,13 +19,15 @@ internal sealed record TodoItemOverdueResponse(
     bool IsCompleted,
     DateTime CreatedOnUtc,
     DateTime DueOnUtc,
-    int OverdueReminderCount);
+    int OverdueReminderCount,
+    bool IsScored);
 
 [DisallowConcurrentExecution]
 internal sealed class ProcessOverdueTodosJob(
     NpgsqlDataSource dataSource,
     IDateTimeProvider dateTimeProvider,
     INotificationService notificationService,
+    IScoreService scoreService,
     ILogger<ProcessOverdueTodosJob> logger) : IJob
 {
     private const int BatchSize = 500;
@@ -129,6 +132,13 @@ internal sealed class ProcessOverdueTodosJob(
 
             await notificationService.CreateAsync(request, cancellationToken);
 
+            // 3) A scored todo loses points once, the first time it becomes overdue.
+            //    The ledger is idempotent, so a retry after a rollback is safe.
+            if (todo.IsScored && todo.OverdueReminderCount == 0)
+            {
+                await scoreService.ApplyOverduePenaltyAsync(todo.Id, cancellationToken);
+            }
+
             await transaction.ReleaseAsync(savepoint, cancellationToken);
             return true;
         }
@@ -180,7 +190,8 @@ internal sealed class ProcessOverdueTodosJob(
                                is_completed AS "IsCompleted",
                                created_on_utc AS "CreatedOnUtc",
                                due_on_utc AS "DueOnUtc",
-                               overdue_reminder_count AS "OverdueReminderCount"
+                               overdue_reminder_count AS "OverdueReminderCount",
+                               is_scored AS "IsScored"
                            FROM todos.todo_items
                            WHERE is_completed = false
                              AND due_on_utc <= @UtcNow

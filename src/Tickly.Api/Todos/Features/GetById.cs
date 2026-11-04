@@ -11,7 +11,8 @@ public static class GetById
         DateTime CreatedOnUtc,
         DateTime DueOnUtc,
         bool IsCompleted,
-        DateTime? CompletedOnUtc);
+        DateTime? CompletedOnUtc,
+        bool IsScored);
 
     public sealed record Query(Guid UserId, Guid TodoItemId) : IQuery<Response>;
 
@@ -40,7 +41,8 @@ public static class GetById
                     t.CreatedOnUtc,
                     t.DueOnUtc,
                     t.IsCompleted,
-                    t.CompletedOnUtc))
+                    t.CompletedOnUtc,
+                    t.IsScored))
                 .FirstOrDefaultAsync(cancellationToken);
 
             return todoItem is null ?

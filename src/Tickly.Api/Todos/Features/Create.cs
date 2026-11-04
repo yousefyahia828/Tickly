@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Tickly.Api.Common.Extensions;
+using Tickly.Api.Scoring;
 using Tickly.Api.Todos.Extensions;
 using Tickly.Api.Users;
 
@@ -13,20 +14,23 @@ public static class Create
         string Title,
         string? Description,
         int Priority,
-        DateTime DueOnUtc);
+        DateTime DueOnUtc,
+        bool IsScored = false);
 
     internal sealed record Command(
         Guid UserId,
         string Title,
         string? Description,
         int Priority,
-        DateTime DueOnUtc) : ICommand<Guid>;
+        DateTime DueOnUtc,
+        bool IsScored) : ICommand<Guid>;
 
     internal sealed class Validator : FailFastValidator<Command>
     {
         public Validator(
             IDateTimeProvider dateTimeProvider,
-            IOptions<TodoSettings> todoSettingsOptions)
+            IOptions<TodoSettings> todoSettingsOptions,
+            IOptions<ScoringSettings> scoringSettingsOptions)
         {
 
             RuleFor(x => x.Title)
@@ -39,15 +43,25 @@ public static class Create
 
             RuleFor(x => x.DueOnUtc)
                 .MustBeFarEnoughFromNow(dateTimeProvider, todoSettingsOptions.Value);
+
+            var scoring = scoringSettingsOptions.Value;
+
+            // Scored todos need a long due window
+            RuleFor(x => x.DueOnUtc)
+                .Must(due => due - dateTimeProvider.UtcNow >= TimeSpan.FromHours(scoring.ScoredMinimumDueWindowHours))
+                .When(x => x.IsScored)
+                .WithMessage($"Scored todos need a due date at least {scoring.ScoredMinimumDueWindowHours} hours from now");
         }
     }
 
     internal sealed class Handler(
         ApplicationDbContext dbContext,
         IDateTimeProvider dateTimeProvider,
-        IOptions<TodoSettings> todoSettingOptions) : ICommandHandler<Command, Guid>
+        IOptions<TodoSettings> todoSettingOptions,
+        IOptions<ScoringSettings> scoringSettingOptions) : ICommandHandler<Command, Guid>
     {
         private readonly TodoSettings _todoSettings = todoSettingOptions.Value;
+        private readonly ScoringSettings _scoringSettings = scoringSettingOptions.Value;
 
         public async Task<Result<Guid>> Handle(
             Command command,
@@ -64,6 +78,23 @@ public static class Create
                 return UserErrors.NotFound(command.UserId);
             }
 
+            // Each level caps how many active todos a user can have
+            var level = await dbContext.UserProgresses
+                .AsNoTracking()
+                .Where(p => p.UserId == command.UserId)
+                .Select(p => p.Level)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            var maxActive = ScoreCalculator.MaxActiveTodosFor(level, _scoringSettings.Levels);
+            var activeCount = await dbContext.TodoItems.CountAsync(
+                t => t.UserId == command.UserId && !t.IsCompleted,
+                cancellationToken);
+
+            if (activeCount >= maxActive)
+            {
+                return TodoItemErrors.LimitReached;
+            }
+
             var todoItem = TodoItem.Create(
                 command.UserId,
                 command.Title.Trim(),
@@ -71,7 +102,8 @@ public static class Create
                 command.Priority.FromIndexOrDefault(Priority.Medium),
                 dateTimeProvider.UtcNow,
                 command.DueOnUtc,
-                _todoSettings.ReminderThreshold);
+                _todoSettings.ReminderThreshold,
+                command.IsScored);
 
             await dbContext.TodoItems.AddAsync(todoItem, cancellationToken);
             await dbContext.SaveChangesAsync(cancellationToken);

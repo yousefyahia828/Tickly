@@ -26,7 +26,8 @@ public static class Get
         DateTime CreatedOnUtc,
         DateTime DueOnUtc,
         bool IsCompleted,
-        DateTime? CompletedOnUtc);
+        DateTime? CompletedOnUtc,
+        bool IsScored);
 
     internal sealed record Query(
         Guid UserId,
@@ -129,7 +130,8 @@ public static class Get
                 t.CreatedOnUtc,
                 t.DueOnUtc,
                 t.IsCompleted,
-                t.CompletedOnUtc));
+                t.CompletedOnUtc,
+                t.IsScored));
 
             return await PagedResult<Response>.CreateAsync(
                 responses, query.Page, query.PageSize, cancellationToken);

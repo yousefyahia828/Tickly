@@ -20,6 +20,11 @@ public static class Delete
                 return TodoItemErrors.NotFound(command.TodoItemId);
             }
 
+            if (todoItem.IsScored)
+            {
+                return TodoItemErrors.ScoredTodoIsLocked;
+            }
+
             dbContext.TodoItems.Remove(todoItem); ;
 
             await dbContext.SaveChangesAsync(cancellationToken);
