@@ -46,6 +46,11 @@ public static class Update
                 return TodoItemErrors.NotFound(command.TodoItemId);
             }
 
+            if (todoItem.IsScored)
+            {
+                return TodoItemErrors.ScoredTodoIsLocked;
+            }
+
             Priority? priority = null;
             if (command.Priority.HasValue &&
                 IsValidPriorityIndex(command.Priority.Value))

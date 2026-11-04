@@ -13,7 +13,8 @@ internal static class Mappings
             request.Title,
             request.Description,
             request.Priority,
-            request.DueOnUtc);
+            request.DueOnUtc,
+            request.IsScored);
     }
 
     public static Update.Command ToCommand(

@@ -1,0 +1,145 @@
+using Microsoft.Extensions.Options;
+using Tickly.Api.Notifications;
+using Tickly.Api.Todos;
+
+namespace Tickly.Api.Scoring;
+
+internal sealed class ScoreService(
+    IServiceScopeFactory serviceScopeFactory,
+    INotificationService notificationService,
+    IOptions<ScoringSettings> options) : IScoreService
+{
+    private readonly ScoringSettings _settings = options.Value;
+
+    public async Task AwardCompletionAsync(
+        Guid todoItemId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var scope = serviceScopeFactory.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var now = scope.ServiceProvider.GetRequiredService<IDateTimeProvider>().UtcNow;
+
+        var todo = await dbContext.TodoItems
+            .AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == todoItemId, cancellationToken);
+
+        if (todo is not { IsScored: true, IsCompleted: true, CompletedOnUtc: { } completedOn })
+        {
+            return;
+        }
+
+        // Finishing after the due date: the overdue penalty applies exactly once,
+        // whether the overdue job or this completion gets there first.
+        if (completedOn > todo.DueOnUtc)
+        {
+            await RecordAsync(
+                dbContext, todo, ScoreEventTypes.TodoOverdue,
+                ScoreCalculator.OverduePenalty(todo, _settings),
+                "Became overdue", now, cancellationToken);
+        }
+
+        var points = ScoreCalculator.CompletionPoints(todo, _settings);
+        var description = points == 0 ? "Completed too soon to earn points"
+            : completedOn > todo.DueOnUtc ? "Completed after the due date"
+            : "Completed before the due date";
+
+        await RecordAsync(
+            dbContext, todo, ScoreEventTypes.TodoCompleted, points, description, now, cancellationToken);
+    }
+
+    public async Task ApplyOverduePenaltyAsync(
+        Guid todoItemId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var scope = serviceScopeFactory.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var now = scope.ServiceProvider.GetRequiredService<IDateTimeProvider>().UtcNow;
+
+        var todo = await dbContext.TodoItems
+            .AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == todoItemId, cancellationToken);
+
+        if (todo is not { IsScored: true } || todo.DueOnUtc > now)
+        {
+            return;
+        }
+
+        await RecordAsync(
+            dbContext, todo, ScoreEventTypes.TodoOverdue,
+            ScoreCalculator.OverduePenalty(todo, _settings),
+            "Became overdue", now, cancellationToken);
+    }
+
+    private async Task RecordAsync(
+        ApplicationDbContext dbContext,
+        TodoItem todo,
+        string type,
+        int points,
+        string description,
+        DateTime now,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        // 1) The progress row is created with the user's first scored todo
+        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO scoring.user_progress (id, user_id, points, "level", updated_on_utc)
+            VALUES ({Guid.CreateVersion7()}, {todo.UserId}, 0, 1, {now})
+            ON CONFLICT (user_id) DO NOTHING
+            """, cancellationToken);
+
+        // 2) One ledger row per (todo, type). Zero rows inserted means it was already recorded.
+        var inserted = await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO scoring.score_events (id, user_id, todo_item_id, "type", points, description, created_on_utc)
+            VALUES ({Guid.CreateVersion7()}, {todo.UserId}, {todo.Id}, {type}, {points}, {description}, {now})
+            ON CONFLICT (todo_item_id, "type") DO NOTHING
+            """, cancellationToken);
+
+        if (inserted == 0)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            return;
+        }
+
+        // 3) The row lock taken by this UPDATE serializes concurrent changes for the same user
+        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE scoring.user_progress
+            SET points = GREATEST(points + {points}, 0), updated_on_utc = {now}
+            WHERE user_id = {todo.UserId}
+            """, cancellationToken);
+
+        var progress = await dbContext.UserProgresses
+            .AsNoTracking()
+            .Where(p => p.UserId == todo.UserId)
+            .Select(p => new { p.Points, p.Level })
+            .SingleAsync(cancellationToken);
+
+        // The level only goes up, even when penalties bring the points down
+        var newLevel = Math.Max(progress.Level, ScoreCalculator.LevelFor(progress.Points, _settings.Levels));
+
+        if (newLevel > progress.Level)
+        {
+            await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE scoring.user_progress SET "level" = {newLevel} WHERE user_id = {todo.UserId}
+                """, cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+
+        if (newLevel > progress.Level)
+        {
+            var maxActive = ScoreCalculator.MaxActiveTodosFor(newLevel, _settings.Levels);
+
+            await notificationService.CreateAsync(
+                new CreateNotificationRequest(
+                    todo.UserId,
+                    "progress.levelup",
+                    $"You reached level {newLevel}",
+                    $"You can now have up to {maxActive} active todos.",
+                    "progress",
+                    null,
+                    $"progress.levelup:{todo.UserId}:{newLevel}"),
+                cancellationToken);
+        }
+    }
+}

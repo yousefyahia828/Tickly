@@ -46,6 +46,11 @@ public static class Reopen
                 return TodoItemErrors.NotFound(command.TodoItemId);
             }
 
+            if (todoItem.IsScored)
+            {
+                return TodoItemErrors.ScoredTodoIsLocked;
+            }
+
             if (!todoItem.IsCompleted)
             {
                 return TodoItemErrors.NotCompleted;

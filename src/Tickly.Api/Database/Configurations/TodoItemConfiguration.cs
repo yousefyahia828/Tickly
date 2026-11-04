@@ -23,6 +23,7 @@ internal sealed class TodoItemConfiguration : IEntityTypeConfiguration<TodoItem>
             Enum.Parse<Priority>(x));
 
         builder.Property(x => x.OverdueReminderCount).HasDefaultValue(0);
+        builder.Property(x => x.IsScored).HasDefaultValue(false);
 
         builder.Property<NpgsqlTsVector>("SearchVector").HasComputedColumnSql(
             """

@@ -20,6 +20,7 @@ using Tickly.Api.Outbox;
 using Tickly.Api.Settings;
 using Tickly.Api.Todos;
 using Tickly.Api.Users;
+using Tickly.Api.Scoring;
 
 namespace Tickly.Api;
 
@@ -79,6 +80,7 @@ public static class DependencyInjection
             services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
             services.AddScoped<IEmailSender, EmailSender>();
             services.AddSingleton<INotificationService, NotificationService>();
+            services.AddSingleton<IScoreService, ScoreService>();
 
             return services;
         }
@@ -99,6 +101,9 @@ public static class DependencyInjection
 
             services.ConfigureOptionsWithDataAnnotationsValidation<TodoSettings>(
                 TodoSettings.SectionName);
+
+            services.ConfigureOptionsWithDataAnnotationsValidation<ScoringSettings>(
+                ScoringSettings.SectionName);
 
             return services;
         }

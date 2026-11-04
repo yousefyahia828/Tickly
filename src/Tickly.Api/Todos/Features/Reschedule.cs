@@ -44,6 +44,11 @@ public static class Reschedule
                 return TodoItemErrors.NotFound(command.TodoItemId);
             }
 
+            if (todoItem.IsScored)
+            {
+                return TodoItemErrors.ScoredTodoIsLocked;
+            }
+
             todoItem.Reschedule(
                 utcNow: dateTimeProvider.UtcNow,
                 dueOnUtc: command.DueOnUtc,
