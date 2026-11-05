@@ -10,6 +10,7 @@ services:
     ports:
       - "5000:8080"
       - "5001:8081"
+    restart: always
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - ConnectionStrings__Database=Host=database;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};
@@ -32,6 +33,7 @@ services:
     container_name: database
     ports:
       - "5432:5432"
+    restart: always
     volumes:
       - postgres_data:/var/lib/postgresql
     environment:
