@@ -5,7 +5,7 @@
     <File Path="README.md" />
   </Folder>
   <Folder Name="/src/">
-    <Project Path="src/Tickly.API/Tickly.Api.csproj" />
+    <Project Path="src/Tickly.Api/Tickly.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Tickly.ArchitectureTests/Tickly.ArchitectureTests.csproj" />
