@@ -11,6 +11,7 @@ services:
       - "5000:8080"
       - "5001:8081"
     environment:
+      - ASPNETCORE_ENVIRONMENT=Development
       - ConnectionStrings__Database=Host=database;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};
       - Jwt__Secret=${JWT_SECRET}
       - Email__Username=${EMAIL_USERNAME}
