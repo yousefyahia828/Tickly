@@ -5,7 +5,8 @@ public static class Delete
     internal sealed record Command(Guid UserId, Guid TodoItemId) : ICommand;
 
     internal sealed class Handler(
-        ApplicationDbContext dbContext) : ICommandHandler<Command>
+        ApplicationDbContext dbContext,
+        ITodoModificationGuard todoModificationGuard) : ICommandHandler<Command>
     {
         public async Task<Result> Handle(
             Command command,
@@ -20,7 +21,8 @@ public static class Delete
                 return TodoItemErrors.NotFound(command.TodoItemId);
             }
 
-            if (await ScoredTodoLock.IsLockedAsync(dbContext, todoItem, cancellationToken))
+            if (todoItem.IsScored &&
+                await todoModificationGuard.IsLockedAsync(todoItem, cancellationToken))
             {
                 return TodoItemErrors.ScoredTodoIsLocked;
             }

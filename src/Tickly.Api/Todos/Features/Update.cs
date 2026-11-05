@@ -29,7 +29,8 @@ public static class Update
     }
 
     internal sealed class Handler(
-        ApplicationDbContext dbContext) : ICommandHandler<Command>
+        ApplicationDbContext dbContext,
+        ITodoModificationGuard todoModificationGuard) : ICommandHandler<Command>
     {
         private static readonly Priority[] Priorities = Enum.GetValues<Priority>();
 
@@ -46,7 +47,8 @@ public static class Update
                 return TodoItemErrors.NotFound(command.TodoItemId);
             }
 
-            if (await ScoredTodoLock.IsLockedAsync(dbContext, todoItem, cancellationToken))
+            if (todoItem.IsScored &&
+                await todoModificationGuard.IsLockedAsync(todoItem, cancellationToken))
             {
                 return TodoItemErrors.ScoredTodoIsLocked;
             }

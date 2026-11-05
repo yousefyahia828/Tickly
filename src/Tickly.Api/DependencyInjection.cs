@@ -17,10 +17,10 @@ using Tickly.Api.Common.Email;
 using Tickly.Api.Common.Extensions;
 using Tickly.Api.Notifications;
 using Tickly.Api.Outbox;
+using Tickly.Api.Scoring;
 using Tickly.Api.Settings;
 using Tickly.Api.Todos;
 using Tickly.Api.Users;
-using Tickly.Api.Scoring;
 
 namespace Tickly.Api;
 
@@ -81,6 +81,7 @@ public static class DependencyInjection
             services.AddScoped<IEmailSender, EmailSender>();
             services.AddSingleton<INotificationService, NotificationService>();
             services.AddSingleton<IScoreService, ScoreService>();
+            services.AddScoped<ITodoModificationGuard, TodoModificationGuard>();
 
             return services;
         }
