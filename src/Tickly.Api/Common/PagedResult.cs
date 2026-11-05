@@ -12,7 +12,7 @@ public sealed class PagedResult<T> where T : class
         Page = page;
         PageSize = pageSize;
         TotalCount = totalCount;
-        HasNextPage = pageSize * pageSize < totalCount;
+        HasNextPage = page * pageSize < totalCount;
         HasPreviousPage = page > 1;
     }
 
