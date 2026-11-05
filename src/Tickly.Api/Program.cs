@@ -46,7 +46,7 @@ app.UseAuthorization();
 app.MapEndpoints(app.MapGroup("api/"));
 
 app.MapHub<EmailNotificationsHub>("hubs/email-notification");
-app.MapHub<InAppNotificationsHub>("hubs/notificaions");
+app.MapHub<InAppNotificationsHub>("hubs/notifications");
 
 app.Run();
 
