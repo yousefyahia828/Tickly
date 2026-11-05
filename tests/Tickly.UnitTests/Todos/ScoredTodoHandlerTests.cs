@@ -10,202 +10,210 @@ namespace Tickly.UnitTests.Todos;
 
 public sealed class ScoredTodoHandlerTests : BaseHandlerTest
 {
-	private static readonly DateTime Now = DateTime.UtcNow;
+    private static readonly DateTime Now = DateTime.UtcNow;
 
-	[Fact]
-	public async Task Reopen_Should_ReturnForbidden_WhenScoredTodoIsCompleted()
-	{
-		await using var context = CreateDbContext();
-		var user = await SeedUserAsync(context);
-		var todo = await SeedTodoAsync(context, user.Id, isScored: true);
-		todo.Complete(Now);
-		await context.SaveChangesAsync();
+    [Fact]
+    public async Task Reopen_Should_ReturnForbidden_WhenScoredTodoIsCompleted()
+    {
+        await using var context = CreateDbContext();
+        var user = await SeedUserAsync(context);
+        var todo = await SeedTodoAsync(context, user.Id, isScored: true);
+        todo.Complete(Now);
+        await context.SaveChangesAsync();
 
-		var handler = new Reopen.Handler(context, Clock(), TodoOptions());
-		var result = await handler.Handle(
-			new Reopen.Command(user.Id, todo.Id, null), CancellationToken.None);
+        var handler = new Reopen.Handler(context, Clock(), TodoOptions());
+        var result = await handler.Handle(
+            new Reopen.Command(user.Id, todo.Id, null), CancellationToken.None);
 
-		result.Errors.ShouldContainThatItem(TodoItemErrors.ScoredTodoIsLocked);
-	}
+        result.Errors.ShouldContainThatItem(TodoItemErrors.ScoredTodoIsLocked);
+    }
 
-	[Fact]
-	public async Task Reschedule_Should_ReturnForbidden_WhenScoredTodoIsCompleted()
-	{
-		await using var context = CreateDbContext();
-		var user = await SeedUserAsync(context);
-		var todo = await SeedTodoAsync(context, user.Id, isScored: true);
-		todo.Complete(Now);
-		await context.SaveChangesAsync();
+    [Fact]
+    public async Task Reschedule_Should_ReturnForbidden_WhenScoredTodoIsCompleted()
+    {
+        await using var context = CreateDbContext();
+        var user = await SeedUserAsync(context);
+        var todo = await SeedTodoAsync(context, user.Id, isScored: true);
+        todo.Complete(Now);
+        await context.SaveChangesAsync();
 
-		var handler = new Reschedule.Handler(context, Clock(), TodoOptions());
-		var result = await handler.Handle(
-			new Reschedule.Command(user.Id, todo.Id, Now.AddDays(5)), CancellationToken.None);
+        var handler = new Reschedule.Handler(context, Clock(), TodoOptions());
+        var result = await handler.Handle(
+            new Reschedule.Command(user.Id, todo.Id, Now.AddDays(5)), CancellationToken.None);
 
-		result.Errors.ShouldContainThatItem(TodoItemErrors.ScoredTodoIsLocked);
-	}
+        result.Errors.ShouldContainThatItem(TodoItemErrors.ScoredTodoIsLocked);
+    }
 
-	[Fact]
-	public async Task Delete_Should_ReturnForbidden_WhenTodoIsScored()
-	{
-		// Arrange
-		await using var context = CreateDbContext();
-		var user = await SeedUserAsync(context);
-		var todo = await SeedTodoAsync(context, user.Id, isScored: true);
+    [Fact]
+    public async Task Delete_Should_ReturnForbidden_WhenTodoIsScored()
+    {
+        // Arrange
+        await using var context = CreateDbContext();
+        var user = await SeedUserAsync(context);
+        var todo = await SeedTodoAsync(context, user.Id, isScored: true);
 
-		var handler = new Delete.Handler(context);
+        var guard = Substitute.For<ITodoModificationGuard>();
+        guard.IsLockedAsync(Arg.Any<TodoItem>(), Arg.Any<CancellationToken>())
+            .Returns(true);
 
-		// Act
-		var result = await handler.Handle(
-			new Delete.Command(user.Id, todo.Id), CancellationToken.None);
-		context.ChangeTracker.Clear();
+        var handler = new Delete.Handler(context, guard);
 
-		// Assert
-		result.IsFailure.ShouldBeTrue();
-		result.Errors.ShouldContainThatItem(TodoItemErrors.ScoredTodoIsLocked);
-		(await context.TodoItems.FindAsync(todo.Id)).ShouldNotBeNull();
-	}
+        // Act
+        var result = await handler.Handle(
+            new Delete.Command(user.Id, todo.Id), CancellationToken.None);
+        context.ChangeTracker.Clear();
 
-	[Fact]
-	public async Task Delete_Should_Succeed_WhenTodoIsNotScored()
-	{
-		// Arrange
-		await using var context = CreateDbContext();
-		var user = await SeedUserAsync(context);
-		var todo = await SeedTodoAsync(context, user.Id, isScored: false);
+        // Assert
+        result.IsFailure.ShouldBeTrue();
+        result.Errors.ShouldContainThatItem(TodoItemErrors.ScoredTodoIsLocked);
+        (await context.TodoItems.FindAsync(todo.Id)).ShouldNotBeNull();
+    }
 
-		var handler = new Delete.Handler(context);
+    [Fact]
+    public async Task Delete_Should_Succeed_WhenTodoIsNotScored()
+    {
+        // Arrange
+        await using var context = CreateDbContext();
+        var user = await SeedUserAsync(context);
+        var todo = await SeedTodoAsync(context, user.Id, isScored: false);
 
-		// Act
-		var result = await handler.Handle(
-			new Delete.Command(user.Id, todo.Id), CancellationToken.None);
-		context.ChangeTracker.Clear();
+        var handler = new Delete.Handler(context, Substitute.For<ITodoModificationGuard>());
 
-		// Assert
-		result.IsSuccess.ShouldBeTrue();
-		(await context.TodoItems.FindAsync(todo.Id)).ShouldBeNull();
-	}
+        // Act
+        var result = await handler.Handle(
+            new Delete.Command(user.Id, todo.Id), CancellationToken.None);
+        context.ChangeTracker.Clear();
 
-	[Fact]
-	public async Task Update_Should_ReturnForbidden_WhenTodoIsScored()
-	{
-		// Arrange
-		await using var context = CreateDbContext();
-		var user = await SeedUserAsync(context);
-		var todo = await SeedTodoAsync(context, user.Id, isScored: true);
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        (await context.TodoItems.FindAsync(todo.Id)).ShouldBeNull();
+    }
 
-		var handler = new Update.Handler(context);
+    [Fact]
+    public async Task Update_Should_ReturnForbidden_WhenTodoIsScored()
+    {
+        // Arrange
+        await using var context = CreateDbContext();
+        var user = await SeedUserAsync(context);
+        var todo = await SeedTodoAsync(context, user.Id, isScored: true);
 
-		// Act
-		var result = await handler.Handle(
-			new Update.Command(user.Id, todo.Id, "changed", null, 2), CancellationToken.None);
-		context.ChangeTracker.Clear();
+        var guard = Substitute.For<ITodoModificationGuard>();
+        guard.IsLockedAsync(Arg.Any<TodoItem>(), Arg.Any<CancellationToken>())
+            .Returns(true);
 
-		// Assert
-		result.IsFailure.ShouldBeTrue();
-		result.Errors.ShouldContainThatItem(TodoItemErrors.ScoredTodoIsLocked);
-		(await context.TodoItems.FindAsync(todo.Id))!.Title.ShouldBe("todo");
-	}
+        var handler = new Update.Handler(context, guard);
 
-	[Fact]
-	public async Task Create_Should_ReturnLimitReached_WhenActiveTodosReachTheLevelLimit()
-	{
-		// Arrange: level 1 allows 2 active todos
-		await using var context = CreateDbContext();
-		var user = await SeedUserAsync(context);
-		await SeedTodoAsync(context, user.Id, isScored: false);
-		await SeedTodoAsync(context, user.Id, isScored: false);
+        // Act
+        var result = await handler.Handle(
+            new Update.Command(user.Id, todo.Id, "changed", null, 2), CancellationToken.None);
+        context.ChangeTracker.Clear();
 
-		var handler = CreateHandler(context, maxActiveTodos: 2);
-		var command = new Create.Command(user.Id, "third", null, 1, Now.AddDays(1), false);
+        // Assert
+        result.IsFailure.ShouldBeTrue();
+        result.Errors.ShouldContainThatItem(TodoItemErrors.ScoredTodoIsLocked);
+        (await context.TodoItems.FindAsync(todo.Id))!.Title.ShouldBe("todo");
+    }
 
-		// Act
-		var result = await handler.Handle(command, CancellationToken.None);
+    [Fact]
+    public async Task Create_Should_ReturnLimitReached_WhenActiveTodosReachTheLevelLimit()
+    {
+        // Arrange: level 1 allows 2 active todos
+        await using var context = CreateDbContext();
+        var user = await SeedUserAsync(context);
+        await SeedTodoAsync(context, user.Id, isScored: false);
+        await SeedTodoAsync(context, user.Id, isScored: false);
 
-		// Assert
-		result.IsFailure.ShouldBeTrue();
-		result.Errors.ShouldContainThatItem(TodoItemErrors.LimitReached);
-	}
+        var handler = CreateHandler(context, maxActiveTodos: 2);
+        var command = new Create.Command(user.Id, "third", null, 1, Now.AddDays(1), false);
 
-	[Fact]
-	public async Task Create_Should_Succeed_WhenCompletedTodosFreeASlot()
-	{
-		// Arrange: two todos, one of them completed, limit of 2
-		await using var context = CreateDbContext();
-		var user = await SeedUserAsync(context);
-		await SeedTodoAsync(context, user.Id, isScored: false);
-		var done = await SeedTodoAsync(context, user.Id, isScored: false);
-		done.Complete(Now);
-		await context.SaveChangesAsync();
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
 
-		var handler = CreateHandler(context, maxActiveTodos: 2);
-		var command = new Create.Command(user.Id, "third", null, 1, Now.AddDays(1), false);
+        // Assert
+        result.IsFailure.ShouldBeTrue();
+        result.Errors.ShouldContainThatItem(TodoItemErrors.LimitReached);
+    }
 
-		// Act
-		var result = await handler.Handle(command, CancellationToken.None);
+    [Fact]
+    public async Task Create_Should_Succeed_WhenCompletedTodosFreeASlot()
+    {
+        // Arrange: two todos, one of them completed, limit of 2
+        await using var context = CreateDbContext();
+        var user = await SeedUserAsync(context);
+        await SeedTodoAsync(context, user.Id, isScored: false);
+        var done = await SeedTodoAsync(context, user.Id, isScored: false);
+        done.Complete(Now);
+        await context.SaveChangesAsync();
 
-		// Assert
-		result.IsSuccess.ShouldBeTrue();
-	}
+        var handler = CreateHandler(context, maxActiveTodos: 2);
+        var command = new Create.Command(user.Id, "third", null, 1, Now.AddDays(1), false);
 
-	private static Create.Handler CreateHandler(ApplicationDbContext context, int maxActiveTodos)
-	{
-		var dateTimeProvider = Substitute.For<IDateTimeProvider>();
-		dateTimeProvider.UtcNow.Returns(Now);
+        // Act
+        var result = await handler.Handle(command, CancellationToken.None);
 
-		var todoSettings = Options.Create(new TodoSettings
-		{
-			MinimumOverdueIntervalInMinutes = 5,
-			DueDateToleranceInSeconds = 30,
-			ReminderThreshold = 0.8
-		});
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+    }
 
-		var scoringSettings = Options.Create(new ScoringSettings
-		{
-			ScoredMinimumDueWindowHours = 24,
-			Levels = [new() { Level = 1, MinPoints = 0, MaxActiveTodos = maxActiveTodos }]
-		});
+    private static Create.Handler CreateHandler(ApplicationDbContext context, int maxActiveTodos)
+    {
+        var dateTimeProvider = Substitute.For<IDateTimeProvider>();
+        dateTimeProvider.UtcNow.Returns(Now);
 
-		return new Create.Handler(context, dateTimeProvider, todoSettings, scoringSettings);
-	}
+        var todoSettings = Options.Create(new TodoSettings
+        {
+            MinimumOverdueIntervalInMinutes = 5,
+            DueDateToleranceInSeconds = 30,
+            ReminderThreshold = 0.8
+        });
 
-	private static async Task<User> SeedUserAsync(ApplicationDbContext context)
-	{
-		var user = User.Create("test", "user", "test@test.com", "hashed-password");
-		user.VerifyEmail();
-		user.ClearDomainEvents();
+        var scoringSettings = Options.Create(new ScoringSettings
+        {
+            ScoredMinimumDueWindowHours = 24,
+            Levels = [new() { Level = 1, MinPoints = 0, MaxActiveTodos = maxActiveTodos }]
+        });
 
-		context.Users.Add(user);
-		await context.SaveChangesAsync();
+        return new Create.Handler(context, dateTimeProvider, todoSettings, scoringSettings);
+    }
 
-		return user;
-	}
+    private static async Task<User> SeedUserAsync(ApplicationDbContext context)
+    {
+        var user = User.Create("test", "user", "test@test.com", "hashed-password");
+        user.VerifyEmail();
+        user.ClearDomainEvents();
 
-	private static async Task<TodoItem> SeedTodoAsync(
-		ApplicationDbContext context,
-		Guid userId,
-		bool isScored)
-	{
-		var todo = TodoItem.Create(
-			userId, "todo", null, Priority.Medium,
-			Now, Now.AddDays(3), 0.8, isScored);
+        context.Users.Add(user);
+        await context.SaveChangesAsync();
 
-		context.TodoItems.Add(todo);
-		await context.SaveChangesAsync();
+        return user;
+    }
 
-		return todo;
-	}
+    private static async Task<TodoItem> SeedTodoAsync(
+        ApplicationDbContext context,
+        Guid userId,
+        bool isScored)
+    {
+        var todo = TodoItem.Create(
+            userId, "todo", null, Priority.Medium,
+            Now, Now.AddDays(3), 0.8, isScored);
 
-	private static IDateTimeProvider Clock()
-	{
-		var clock = Substitute.For<IDateTimeProvider>();
-		clock.UtcNow.Returns(Now);
-		return clock;
-	}
+        context.TodoItems.Add(todo);
+        await context.SaveChangesAsync();
 
-	private static IOptions<TodoSettings> TodoOptions() => Options.Create(new TodoSettings
-	{
-		MinimumOverdueIntervalInMinutes = 5,
-		DueDateToleranceInSeconds = 30,
-		ReminderThreshold = 0.8
-	});
+        return todo;
+    }
+
+    private static IDateTimeProvider Clock()
+    {
+        var clock = Substitute.For<IDateTimeProvider>();
+        clock.UtcNow.Returns(Now);
+        return clock;
+    }
+
+    private static IOptions<TodoSettings> TodoOptions() => Options.Create(new TodoSettings
+    {
+        MinimumOverdueIntervalInMinutes = 5,
+        DueDateToleranceInSeconds = 30,
+        ReminderThreshold = 0.8
+    });
 }
