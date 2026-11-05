@@ -43,7 +43,7 @@ public sealed class ModuleDependencyTests : BaseTest
     public void ScoringModule_Must_HaveDependencyOn_TodosModule()
     {
         // This is invalid test because ArchUnitNet treats it as "All Must Depend"
-        // And what we need is "Must but Not All"
+        // and what we need is "Must but Not All"
         //Types()
         //    .That().ResideInNamespace("Tickly.Api.Scoring")
         //    .Should()
@@ -51,7 +51,7 @@ public sealed class ModuleDependencyTests : BaseTest
         //        .That().ResideInNamespace("Tickly.Api.Todos"))
         //    .Check(Architecture);
 
-        // Do it manual instead
+        // Do it manually instead
 
         var scoringTypes = Architecture
             .Types
