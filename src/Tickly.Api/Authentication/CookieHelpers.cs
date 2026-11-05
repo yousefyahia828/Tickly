@@ -3,6 +3,7 @@
 public static class CookieHelpers
 {
     public const string RefreshTokenCookieName = "refresh_token";
+    public const string AuthRoute = "/api/auth";
 
     public static void SetRefreshCookie(
         HttpContext httpContext,
@@ -11,7 +12,7 @@ public static class CookieHelpers
     {
         httpContext.Response.Cookies.Append(RefreshTokenCookieName, refreshToken, new CookieOptions()
         {
-            Path = "/auth",
+            Path = AuthRoute,
             HttpOnly = true,
             Secure = true,
             SameSite = SameSiteMode.None,
@@ -23,7 +24,7 @@ public static class CookieHelpers
     {
         httpContext.Response.Cookies.Delete(RefreshTokenCookieName, new CookieOptions
         {
-            Path = "/auth",
+            Path = AuthRoute,
             HttpOnly = true,
             Secure = true,
             SameSite = SameSiteMode.None
