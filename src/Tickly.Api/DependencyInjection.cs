@@ -136,7 +136,7 @@ public static class DependencyInjection
                         .AddHttpClientInstrumentation()
                         .AddAspNetCoreInstrumentation()
                         .AddEntityFrameworkCoreInstrumentation()
-                        .AddNpgsql()
+                        //.AddNpgsql()
                         .AddQuartzInstrumentation())
                 .WithMetrics(metrics =>
                     metrics
