@@ -6,14 +6,20 @@ namespace Tickly.ArchitectureTests;
 
 public sealed class ModuleDependencyTests : BaseTest
 {
+    private const string UsersModuleNamespace = "Tickly.Api.Users";
+    private const string TodosModuleNamespace = "Tickly.Api.Todos";
+    private const string ScoringModuleNamespace = "Tickly.Api.Scoring";
+    private const string NotificationsModuleNamespace = "Tickly.Api.Notifications";
+
+
     [Fact]
     public void UsersModule_ShouldNot_HaveDependencyOn_TodosModule()
     {
         Types()
-            .That().ResideInNamespace("Tickly.Api.Users")
+            .That().ResideInNamespace(UsersModuleNamespace)
             .Should()
             .NotDependOnAny(Types()
-                .That().ResideInNamespace("Tickly.Api.Todos"))
+                .That().ResideInNamespace(TodosModuleNamespace))
             .Check(Architecture);
     }
 
@@ -21,10 +27,10 @@ public sealed class ModuleDependencyTests : BaseTest
     public void TodosModule_ShouldNot_HaveDependencyOn_UsersModule()
     {
         Types()
-            .That().ResideInNamespace("Tickly.Api.Todos")
+            .That().ResideInNamespace(TodosModuleNamespace)
             .Should()
             .NotDependOnAny(Types()
-                .That().ResideInNamespace("Tickly.Api.Users"))
+                .That().ResideInNamespace(UsersModuleNamespace))
             .Check(Architecture);
     }
 
@@ -32,10 +38,10 @@ public sealed class ModuleDependencyTests : BaseTest
     public void TodosModule_ShouldNot_HaveDependencyOn_ScoringModule()
     {
         Types()
-            .That().ResideInNamespace("Tickly.Api.Todos")
+            .That().ResideInNamespace(TodosModuleNamespace)
             .Should()
             .NotDependOnAny(Types()
-                .That().ResideInNamespace("Tickly.Api.Scoring"))
+                .That().ResideInNamespace(ScoringModuleNamespace))
             .Check(Architecture);
     }
 
@@ -55,14 +61,14 @@ public sealed class ModuleDependencyTests : BaseTest
 
         var scoringTypes = Architecture
             .Types
-            .Where(t => t.Namespace.FullNameStartsWith("Tickly.Api.Scoring"))
+            .Where(t => t.Namespace.FullNameStartsWith(ScoringModuleNamespace))
             .ToList();
 
         scoringTypes.ShouldNotBeEmpty();
 
         var depedsOn = scoringTypes.Any(t =>
             t.Dependencies.Any(
-                d => d.Target.Namespace.FullNameStartsWith("Tickly.Api.Todos")));
+                d => d.Target.Namespace.FullNameStartsWith(TodosModuleNamespace)));
 
         depedsOn.ShouldBeTrue(
            "Expected Scoring module to depend on Todos module, but no dependency was found.");
