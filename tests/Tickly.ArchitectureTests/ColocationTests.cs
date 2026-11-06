@@ -53,19 +53,19 @@ public sealed class ColocationTests : BaseTest
 
     [Theory]
     [MemberData(nameof(GetRequestAndValidatorPairs))]
-    public void Validators_Should_BeColocatedWithTheirCommands(
-        Type commandType,
+    public void Validators_Should_BeColocatedWithTheirRequest(
+        Type requestType,
         Type validatorType)
     {
-        commandType.DeclaringType.ShouldNotBeNull(
-            $"{commandType.Name} should be nested in a feature class");
+        requestType.DeclaringType.ShouldNotBeNull(
+            $"{requestType.Name} should be nested in a feature class");
 
         validatorType.DeclaringType.ShouldNotBeNull(
             $"{validatorType.Name} should be nested in a feature class");
 
         validatorType.DeclaringType.ShouldBe(
-            commandType.DeclaringType,
-            $"{GetTypedName(commandType)} should be nested in the same feature class as {GetTypedName(validatorType)}");
+            requestType.DeclaringType,
+            $"{GetTypedName(requestType)} should be nested in the same feature class as {GetTypedName(validatorType)}");
     }
 
     public static TheoryData<Type, Type> GetRequestAndValidatorPairs()
