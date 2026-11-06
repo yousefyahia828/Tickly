@@ -73,4 +73,21 @@ public sealed class ModuleDependencyTests : BaseTest
         depedsOn.ShouldBeTrue(
            "Expected Scoring module to depend on Todos module, but no dependency was found.");
     }
+
+    [Fact]
+    public void NotificationsModule_ShouldNot_HaveDependencyOn_AnyOtherModule()
+    {
+        Types()
+            .That()
+            .ResideInNamespace(NotificationsModuleNamespace)
+            .Should()
+            .NotDependOnAny(
+                Types().That().ResideInNamespace(UsersModuleNamespace))
+            .AndShould()
+            .NotDependOnAny(
+                Types().That().ResideInNamespace(TodosModuleNamespace))
+            .AndShould()
+            .NotDependOnAny(
+                Types().That().ResideInNamespace(ScoringModuleNamespace));
+    }
 }
