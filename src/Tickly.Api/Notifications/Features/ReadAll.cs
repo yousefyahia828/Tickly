@@ -3,20 +3,22 @@
 public static class ReadAll
 {
     internal sealed record Response(int ReadCount);
-    internal sealed record Command(Guid UserId) : ICommand<int>;
+    internal sealed record Command(Guid UserId) : ICommand<Response>;
 
     internal sealed class Handler(
         ApplicationDbContext dbContext,
-        IDateTimeProvider dateTimeProvider) : ICommandHandler<Command, int>
+        IDateTimeProvider dateTimeProvider) : ICommandHandler<Command, Response>
     {
-        public async Task<Result<int>> Handle(Command command, CancellationToken cancellationToken)
+        public async Task<Result<Response>> Handle(Command command, CancellationToken cancellationToken)
         {
-            return await dbContext.Notifications
+            var readCount = await dbContext.Notifications
                 .Where(n => n.UserId == command.UserId && n.ReadOnUtc == null)
                 .ExecuteUpdateAsync(builder =>
                 {
                     builder.SetProperty(n => n.ReadOnUtc, dateTimeProvider.UtcNow);
                 }, cancellationToken);
+
+            return new Response(readCount);
         }
     }
 
@@ -33,9 +35,7 @@ public static class ReadAll
 
                 var result = await sender.Send(command, cancellationToken);
 
-                return result.Match(
-                    readCount => Results.Ok(readCount),
-                    CustomResults.Problem);
+                return result.Match(Results.Ok, CustomResults.Problem);
             })
             .WithTags(Tags.Notifications)
             .RequireAuthorization()
