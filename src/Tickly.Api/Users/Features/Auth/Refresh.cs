@@ -31,7 +31,7 @@ public static class Refresh
                 .Include(t => t.User)
                 .FirstOrDefaultAsync(t => t.Token == command.RefreshToken, cancellationToken);
 
-            if (refreshToken?.User is null || dateTimeProvider.UtcNow > refreshToken.ExpiresOnUtc)
+            if (refreshToken?.User is null || refreshToken.IsExpired(dateTimeProvider.UtcNow))
             {
                 return UserErrors.InvalidRefreshToken;
             }
