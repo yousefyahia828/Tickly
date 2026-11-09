@@ -1,6 +1,21 @@
 name: tickly
 
 services:
+  tickly.web:
+    image: ${DOCKER_REGISTRY-}tickly-web
+    container_name: web
+    build:
+      context: src/Tickly.Web
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"
+    restart: always
+    depends_on:
+      tickly.api:
+        condition: service_started
+    networks:
+      - tickly-network
+
   tickly.api:
     image: ${DOCKER_REGISTRY-}tickly
     container_name: api
