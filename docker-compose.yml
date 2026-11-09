@@ -5,8 +5,8 @@ services:
     image: ${DOCKER_REGISTRY-}tickly-web
     container_name: web
     build:
-      context: .
-      dockerfile: src/Tickly.Web/Dockerfile
+      context: ./src/Tickly.Web
+      dockerfile: Dockerfile
     ports:
       - "3000:80"
     restart: always
