@@ -16,7 +16,7 @@ COPY ["Directory.Packages.props", "."]
 COPY ["src/Tickly.Api/Tickly.Api.csproj", "src/Tickly.Api/"]
 RUN dotnet restore "./src/Tickly.Api/Tickly.Api.csproj"
 COPY . .
-WORKDIR "/src/Tickly.Api"
+WORKDIR "/src/src/Tickly.Api"
 RUN dotnet build "./Tickly.Api.csproj" -c $BUILD_CONFIGURATION -o /app/build
 
 # This stage is used to publish the service project to be copied to the final stage
