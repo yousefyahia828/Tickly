@@ -1,5 +1,5 @@
 # Use the official Node.js image
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 # Set working directory
 WORKDIR /app
