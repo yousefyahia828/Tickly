@@ -25,7 +25,6 @@ internal sealed class ProcessOutboxMessagesJob(
 
     private readonly OutboxSettings _outboxSettings = outboxSettingOptions.Value;
 
-    private const int BatchSize = 20;
 
     public async ValueTask Execute(
         IJobExecutionContext context,
@@ -39,6 +38,7 @@ internal sealed class ProcessOutboxMessagesJob(
         {
             logger.LogInformation("No outbox messages found");
             await transaction.CommitAsync(cancellationToken);
+            await Task.Delay(1000, cancellationToken);
             return;
         }
 
@@ -205,7 +205,7 @@ internal sealed class ProcessOutboxMessagesJob(
                 new CommandDefinition(
                     sql,
                     new
-                    { _outboxSettings.MaxRetries , BatchSize },
+                    { _outboxSettings.MaxRetries , _outboxSettings.BatchSize },
                     transaction: transaction,
                     cancellationToken: cancellationToken))
 

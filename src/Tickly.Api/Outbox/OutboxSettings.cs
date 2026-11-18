@@ -8,4 +8,7 @@ public sealed class OutboxSettings
 
     [Range(1, 5)]
     public int MaxRetries { get; init; }
+
+    [Range(1, 1000)]
+    public int BatchSize { get; init; }
 }
