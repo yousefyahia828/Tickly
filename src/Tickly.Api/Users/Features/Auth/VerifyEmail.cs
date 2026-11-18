@@ -71,7 +71,7 @@ public static class VerifyEmail
         IHubContext<EmailNotificationsHub> hubContext)
         : IDomainEventHandler<UserEmailVerifiedDomainEvent>
     {
-        private const string Message = "email-verified";
+        private const string Message = "email.verified";
 
         public async Task Handle(
             UserEmailVerifiedDomainEvent domainEvent,

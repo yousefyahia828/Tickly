@@ -10,6 +10,8 @@ internal sealed class NotificationCreatedDomainEventHandler(
     IHubContext<InAppNotificationsHub> hubContext)
     : IDomainEventHandler<NotificationCreatedDomainEvent>
 {
+    private const string Message = "notification.created";
+
     public async Task Handle(
         NotificationCreatedDomainEvent domainEvent,
         CancellationToken cancellationToken)
@@ -30,6 +32,6 @@ internal sealed class NotificationCreatedDomainEventHandler(
             .FirstOrDefaultAsync(cancellationToken);
 
         await hubContext.Clients.User(domainEvent.UserId.ToString())
-            .SendAsync("notification.created", notification, cancellationToken);
+            .SendAsync(Message, notification, cancellationToken);
     }
 }
