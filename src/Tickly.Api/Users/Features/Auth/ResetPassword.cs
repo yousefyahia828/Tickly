@@ -65,7 +65,7 @@ public static class ResetPassword
 
         public void MapEndpoint(IEndpointRouteBuilder app)
         {
-            app.MapGet("auth/reset-password/{userId:guid}/{tokenId:guid}", async (
+            app.MapPost("auth/reset-password/{userId:guid}/{tokenId:guid}", async (
                 Guid userId,
                 Guid tokenId,
                 [FromBody] Request request,
