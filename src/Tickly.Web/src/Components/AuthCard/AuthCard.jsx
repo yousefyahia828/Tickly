@@ -1,0 +1,132 @@
+import { useEffect, useRef, useState } from 'react';
+import { gsap } from 'gsap';
+import { authApi } from '../../api';
+import { errorMessage } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
+import Icon from '../Icon';
+
+const COPY = {
+  signin: ['Welcome back', 'Sign in to see your todos'],
+  register: ['Create account', 'Start tracking what matters'],
+  forgot: ['Reset password', 'We will email you a reset link'],
+};
+const BUTTON = { signin: 'Sign in', register: 'Create account', forgot: 'Send reset link' };
+const EMPTY = { firstName: '', lastName: '', email: '', password: '' };
+
+function Field({ id, label, icon, right, ...input }) {
+  return (
+    <div className="form-group">
+      {right ? <div className="label-row"><label htmlFor={id}>{label}</label>{right}</div> : <label htmlFor={id}>{label}</label>}
+      <div className="input-wrapper">
+        <Icon name={icon} className="field-icon" />
+        <input id={id} required {...input} />
+      </div>
+    </div>
+  );
+}
+
+// Real auth form. The lamp must be on to submit: if it is off, submitting pulls the cord instead.
+export default function AuthCard({ lampApi }) {
+  const { login, register } = useAuth();
+  const [view, setView] = useState('signin');
+  const [form, setForm] = useState(EMPTY);
+  const [showPass, setShowPass] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const first = useRef(true);
+
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    gsap.fromTo('.card-title, .card-subtitle', { opacity: 0.6, y: -4 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' });
+  }, [view]);
+
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const go = (next) => { setView(next); setError(''); setNotice(''); };
+
+  const onSubmit = async (e) => {
+    e.preventDefault();
+    if (!lampApi.current?.isOn()) { lampApi.current?.pull(); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      if (view === 'signin') await login(form.email, form.password);
+      else if (view === 'register') await register(form);
+      else {
+        await authApi.forgotPassword(form.email);
+        setNotice('If that email has an account, a reset link is on its way.');
+      }
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const [title, subtitle] = COPY[view];
+  return (
+    <div className="form-stage">
+      <div className="login-card" id="loginCard">
+        <div className="card-header">
+          <h1 className="card-title">{title}</h1>
+          <p className="card-subtitle">{subtitle}</p>
+        </div>
+
+        {view !== 'forgot' && (
+          <div className="auth-tabs" data-active={view}>
+            <button type="button" className={`auth-tab ${view === 'signin' ? 'active' : ''}`} onClick={() => go('signin')}>Sign in</button>
+            <button type="button" className={`auth-tab ${view === 'register' ? 'active' : ''}`} onClick={() => go('register')}>Sign up</button>
+            <div className="tab-slider" />
+          </div>
+        )}
+
+        <form className="auth-form" onSubmit={onSubmit} autoComplete="on">
+          {view === 'register' && (
+            <div className="name-row">
+              <Field id="firstName" label="First name" icon="user" type="text" autoComplete="given-name"
+                placeholder="First name" value={form.firstName} onChange={set('firstName')} />
+              <Field id="lastName" label="Last name" icon="user" type="text" autoComplete="family-name"
+                placeholder="Last name" value={form.lastName} onChange={set('lastName')} />
+            </div>
+          )}
+
+          <Field id="email" label="Email" icon="mail" type="email" autoComplete="email"
+            placeholder="you@example.com" value={form.email} onChange={set('email')} />
+
+          {view !== 'forgot' && (
+            <div className="form-group">
+              <div className="label-row">
+                <label htmlFor="password">Password</label>
+                {view === 'signin' && <button type="button" className="forgot-link link-btn" onClick={() => go('forgot')}>Forgot?</button>}
+              </div>
+              <div className="input-wrapper">
+                <Icon name="lock" className="field-icon" />
+                <input id="password" required type={showPass ? 'text' : 'password'} placeholder="Enter password"
+                  autoComplete={view === 'signin' ? 'current-password' : 'new-password'}
+                  value={form.password} onChange={set('password')} />
+                <button type="button" className="eye-toggle" aria-label="Toggle password visibility" onClick={() => setShowPass((s) => !s)}>
+                  <Icon name={showPass ? 'eyeOff' : 'eye'} className="eye-icon" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {error && <p className="form-error" role="alert">{error}</p>}
+          {notice && <p className="form-notice" role="status">{notice}</p>}
+
+          <button className="submit-btn" type="submit" disabled={busy}>
+            <span className="btn-glow-layer" />
+            <span className={`btn-content ${busy ? 'hidden' : ''}`}>
+              <span className="btn-text">{BUTTON[view]}</span>
+              <Icon name="arrow" className="btn-arrow" />
+            </span>
+            <div className={`btn-spinner ${busy ? '' : 'hidden'}`} />
+          </button>
+
+          {view === 'forgot' && (
+            <button type="button" className="link-btn center-link" onClick={() => go('signin')}>Back to sign in</button>
+          )}
+        </form>
+      </div>
+    </div>
+  );
+}
