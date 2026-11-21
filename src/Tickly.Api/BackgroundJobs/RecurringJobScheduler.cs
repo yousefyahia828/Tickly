@@ -54,7 +54,7 @@ internal sealed class RecurringJobScheduler(
             scheduler,
             "stale-email-verification-tokens-job",
             "stale-email-verification-tokens-trigger",
-            TimeSpan.FromDays(2),
+            TimeSpan.FromMinutes(1),
             workersCount: 1,
             cancellationToken: stoppingToken);
 
