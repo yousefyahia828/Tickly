@@ -1,6 +1,9 @@
 ﻿using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Options;
 using Tickly.Api.Common.Email;
 using Tickly.Api.Realtime;
+using Tickly.Api.Settings;
 using Tickly.Api.Users.DomainEvents;
 
 namespace Tickly.Api.Users.Features.Auth;
@@ -20,7 +23,8 @@ public static class VerifyEmail
             var token = await dbContext.EmailVerificationTokens
                 .Include(x => x.User)
                 .FirstOrDefaultAsync(
-                    t => t.Id == command.TokenId && t.UserId == command.UserId,
+                    t => t.Id == command.TokenId && t.UserId == command.UserId &&
+                    t.Type == EmailVerificationTokenType.AccountActivation,
                     cancellationToken);
 
             if (token?.User is null || token.IsExpired(dateTimeProvider.UtcNow))
@@ -28,22 +32,27 @@ public static class VerifyEmail
                 return UserErrors.InvalidEmailVerificationToken;
             }
 
-            if (token.User.EmailVerified)
-            {
-                dbContext.EmailVerificationTokens.Remove(token);
-                await dbContext.SaveChangesAsync(cancellationToken);
+            var user = token.User;
 
+            if (user.EmailVerified)
+            {
+                await DeleteToken(dbContext, token, cancellationToken);
                 return UserErrors.EmailAlreadyVerified;
             }
 
-            var user = token.User;
-
             user.VerifyEmail();
-
-            dbContext.EmailVerificationTokens.Remove(token);
-            await dbContext.SaveChangesAsync(cancellationToken);
+            await DeleteToken(dbContext, token, cancellationToken);
 
             return Unit.Value;
+        }
+
+        private static async Task DeleteToken(
+            ApplicationDbContext dbContext,
+            EmailVerificationToken token,
+            CancellationToken cancellationToken)
+        {
+            dbContext.EmailVerificationTokens.Remove(token);
+            await dbContext.SaveChangesAsync(cancellationToken);
         }
     }
 
@@ -92,23 +101,37 @@ public static class VerifyEmail
                 Guid userId,
                 Guid tokenId,
                 ISender sender,
+                IOptions<AppSettings> appSettings,
                 CancellationToken cancellationToken) =>
             {
                 var command = new Command(userId, tokenId);
 
                 var result = await sender.Send(command, cancellationToken);
 
-                // TODO: If you have a frontend page for invalid tokens
-                // OnSuccess -> Redirect to login page 
-                // OnFailure -> Redirect to invalid token page
+                var frontendUrl = appSettings.Value.FrontendUrl;
 
-                return result.Match(Results.NoContent, CustomResults.Problem);
+                if (result.IsSuccess)
+                {
+                    return Results.Redirect(frontendUrl);
+                }
+
+                var error = result.Errors.First() == UserErrors.InvalidEmailVerificationToken
+                        ? "invalid"
+                        : "conflict";
+
+                var url = QueryHelpers.AddQueryString(
+                    $"{frontendUrl}/invalid-link",
+                    new Dictionary<string, string?>
+                    {
+                        ["type"] = "email-verification",
+                        ["error"] = error
+                    });
+
+                return Results.Redirect(url);
             })
             .WithName(RouteName)
             .WithTags(Tags.Auth)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status409Conflict)
-            .Produces(StatusCodes.Status204NoContent);
+            .Produces(StatusCodes.Status302Found);
         }
     }
 }
