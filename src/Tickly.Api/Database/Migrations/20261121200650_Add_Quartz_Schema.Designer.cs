@@ -13,8 +13,8 @@ using Tickly.Api.Database;
 namespace Tickly.Api.Database.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261028102108_Add_Todo_Overdue_Reminders")]
-    partial class Add_Todo_Overdue_Reminders
+    [Migration("20261121200650_Add_Quartz_Schema")]
+    partial class Add_Quartz_Schema
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -88,6 +88,10 @@ namespace Tickly.Api.Database.Migrations
                         .HasDatabaseName("ix_notifications_user_id_deduplication_key")
                         .HasFilter("\"deduplication_key\" IS NOT NULL");
 
+                    b.HasIndex("UserId", "ReadOnUtc")
+                        .HasDatabaseName("ix_notificatons_unread_count_user_id_read_on_utc")
+                        .HasFilter("\"read_on_utc\" IS NULL");
+
                     b.ToTable("notifications", "notifications");
                 });
 
@@ -135,6 +139,90 @@ namespace Tickly.Api.Database.Migrations
                     b.ToTable("outbox_messages", "messaging");
                 });
 
+            modelBuilder.Entity("Tickly.Api.Scoring.ScoreEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_on_utc");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("description");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("integer")
+                        .HasColumnName("points");
+
+                    b.Property<Guid>("TodoItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("todo_item_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("type");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_score_events");
+
+                    b.HasIndex("TodoItemId", "Type")
+                        .IsUnique()
+                        .HasDatabaseName("ix_score_events_todo_item_id_type");
+
+                    b.HasIndex("UserId", "CreatedOnUtc")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_score_events_user_id_created_on_utc");
+
+                    b.ToTable("score_events", "scoring");
+                });
+
+            modelBuilder.Entity("Tickly.Api.Scoring.UserProgress", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Level")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("level");
+
+                    b.Property<int>("Points")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("points");
+
+                    b.Property<DateTime>("UpdatedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_on_utc");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_user_progress");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_user_progress_user_id");
+
+                    b.ToTable("user_progress", "scoring");
+                });
+
             modelBuilder.Entity("Tickly.Api.Todos.TodoItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -158,9 +246,19 @@ namespace Tickly.Api.Database.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("due_on_utc");
 
+                    b.Property<TimeSpan>("DueWindow")
+                        .HasColumnType("interval")
+                        .HasColumnName("due_window");
+
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_completed");
+
+                    b.Property<bool>("IsScored")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_scored");
 
                     b.Property<DateTime?>("LastOverdueReminderOnUtc")
                         .HasColumnType("timestamp with time zone")
@@ -204,17 +302,14 @@ namespace Tickly.Api.Database.Migrations
                     b.HasKey("Id")
                         .HasName("pk_todo_items");
 
-                    b.HasIndex("DueOnUtc")
-                        .HasDatabaseName("ix_todo_items_due_active")
-                        .HasFilter("is_completed = false");
-
                     b.HasIndex("SearchVector")
                         .HasDatabaseName("ix_todo_items_search_vector");
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchVector"), "GIN");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_todo_items_user_id");
+                    b.HasIndex("UserId", "DueOnUtc")
+                        .HasDatabaseName("ix_todo_items_due_active")
+                        .HasFilter("is_completed = false");
 
                     b.ToTable("todo_items", "todos");
                 });
@@ -232,6 +327,11 @@ namespace Tickly.Api.Database.Migrations
                     b.Property<DateTime>("ExpiresOnUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_on_utc");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("type");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
@@ -373,6 +473,26 @@ namespace Tickly.Api.Database.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_notifications_users_user_id");
+                });
+
+            modelBuilder.Entity("Tickly.Api.Scoring.ScoreEvent", b =>
+                {
+                    b.HasOne("Tickly.Api.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_score_events_users_user_id");
+                });
+
+            modelBuilder.Entity("Tickly.Api.Scoring.UserProgress", b =>
+                {
+                    b.HasOne("Tickly.Api.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_progress_users_user_id");
                 });
 
             modelBuilder.Entity("Tickly.Api.Todos.TodoItem", b =>
