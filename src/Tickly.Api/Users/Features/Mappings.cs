@@ -1,0 +1,14 @@
+﻿using Tickly.Api.Users.Features.Auth;
+
+namespace Tickly.Api.Users.Features;
+
+internal static class Mappings
+{
+    public static ResetPassword.Command ToCommand(
+        this ResetPassword.Request request,
+        Guid userId,
+        Guid tokenId)
+    {
+        return new(userId, tokenId, request.Password, request.ConfirmPassword);
+    }
+}

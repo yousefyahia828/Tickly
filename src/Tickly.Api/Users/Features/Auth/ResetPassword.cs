@@ -1,6 +1,8 @@
 ﻿using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using Tickly.Api.Common.Extensions;
+using Tickly.Api.Settings;
 
 namespace Tickly.Api.Users.Features.Auth;
 
@@ -50,7 +52,7 @@ public static class ResetPassword
                 return UserErrors.SamePassword;
             }
 
-            token.User.PasswordHash = passwordHasher.Hash(command.Password);
+            token.User.ChangePassword(passwordHasher.Hash(command.Password));
 
             dbContext.PasswordResetTokens.Remove(token);
             await dbContext.SaveChangesAsync(cancellationToken);
@@ -70,14 +72,12 @@ public static class ResetPassword
                 Guid tokenId,
                 [FromBody] Request request,
                 ISender sender,
+                IOptions<AppSettings> appSettings,
                 CancellationToken cancellationToken) =>
             {
-                var command = new Command(userId, tokenId, request.Password, request.Password);
+                var command = request.ToCommand(userId, tokenId);
 
                 var result = await sender.Send(command, cancellationToken);
-
-                // TODO: You could redirect to login page on success
-                // Or redirect to invalid token page on failure
 
                 return result.Match(Results.NoContent, CustomResults.Problem);
             })
