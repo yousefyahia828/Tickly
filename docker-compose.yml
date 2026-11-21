@@ -30,6 +30,8 @@ services:
       - ASPNETCORE_ENVIRONMENT=Development
       - ConnectionStrings__Database=Host=database;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};
       - Jwt__Secret=${JWT_SECRET}
+      - App__BaseUrl=${BASE_URL}
+      - App__FrontendUrl=${FRONTEND_URL}
       - Email__Username=${EMAIL_USERNAME}
       - Email__Password=${EMAIL_PASSWORD}
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://aspire-dashboard:18889

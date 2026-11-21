@@ -4,6 +4,11 @@ public sealed record ErrorResponse(string Code, string? Field, string Descriptio
 
 public static class CustomResults
 {
+    public static IResult ToProblem(this Result result)
+    {
+        return Problem(result);
+    }
+
     public static IResult Problem(Result result)
     {
         if (result.IsSuccess)

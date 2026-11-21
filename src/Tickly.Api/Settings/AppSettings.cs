@@ -8,4 +8,7 @@ public sealed class AppSettings
 
     [Url]
     public string BaseUrl { get; init; } = string.Empty;
+
+    [Url]
+    public string FrontendUrl { get; init; } = string.Empty;
 }
