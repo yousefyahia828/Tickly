@@ -59,7 +59,8 @@ public static class RequestEmailVerification
                 Id = Guid.CreateVersion7(),
                 UserId = domainEvent.UserId,
                 CreatedOnUtc = utcNow,
-                ExpiresOnUtc = utcNow.AddDays(lifetimeInDays)
+                ExpiresOnUtc = utcNow.AddDays(lifetimeInDays),
+                Type = EmailVerificationTokenType.AccountActivation
             };
 
             var link = linkFactory.CreateEmailActivationLink(token.UserId, token.Id);

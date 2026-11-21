@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using Tickly.Api.Common.Email;
 using Tickly.Api.Common.Extensions;
+using Tickly.Api.Database.Configurations;
 using Tickly.Api.Users.DomainEvents;
 
 namespace Tickly.Api.Users.Features.Auth;
@@ -51,13 +52,20 @@ public static class Register
                 await dbContext.Users.AddAsync(user, cancellationToken);
                 await dbContext.SaveChangesAsync(cancellationToken);
             }
-            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
+            catch (DbUpdateException ex) when (IsEmailUniqueViolation(ex))
             {
                 return UserErrors.EmailNotUnique;
             }
 
             return user.Id;
         }
+
+        private static bool IsEmailUniqueViolation(DbUpdateException ex) =>
+            ex.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation,
+                ConstraintName: UserConfiguration.UseEmailIndexName
+            };
     }
 
     internal sealed class UserRegisteredDomainEventHandler(
@@ -82,7 +90,8 @@ public static class Register
                 Id = Guid.CreateVersion7(),
                 UserId = domainEvent.UserId,
                 CreatedOnUtc = utcNow,
-                ExpiresOnUtc = utcNow.AddDays(lifetimeInDays)
+                ExpiresOnUtc = utcNow.AddDays(lifetimeInDays),
+                Type = EmailVerificationTokenType.AccountActivation
             };
 
             var link = linkFactory.CreateEmailActivationLink(token.UserId, token.Id);

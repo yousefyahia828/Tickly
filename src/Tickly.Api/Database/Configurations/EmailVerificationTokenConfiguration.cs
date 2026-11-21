@@ -11,5 +11,9 @@ internal sealed class EmailVerificationTokenConfiguration
         base.Configure(builder);
 
         builder.ToTable("email_verification_tokens", Schemas.Auth);
+
+        builder.Property(x => x.Type).HasConversion<string>(
+            x => x.ToString(),
+            x => Enum.Parse<EmailVerificationTokenType>(x));
     }
 }

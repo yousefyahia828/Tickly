@@ -5,6 +5,8 @@ namespace Tickly.Api.Database.Configurations;
 
 internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
 {
+    public const string UseEmailIndexName = "ix_users_email";
+    
     public void Configure(EntityTypeBuilder<User> builder)
     {
         builder.ToTable("users", Schemas.Auth);
@@ -18,6 +20,6 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.Property(x => x.Email).HasMaxLength(254).IsRequired();
 
-        builder.HasIndex(x => x.Email).IsUnique();
+        builder.HasIndex(x => x.Email).IsUnique().HasDatabaseName(UseEmailIndexName);
     }
 }

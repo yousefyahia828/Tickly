@@ -43,7 +43,7 @@ public static class RequestPendingEmailVerification
         }
     }
 
-    internal sealed class UserEmailChangeVerificatoinRequestedDomainEventHandler(
+    internal sealed class UserEmailChangeVerificationRequestedDomainEventHandler(
         IDateTimeProvider dateTimeProvider,
         IOptions<IdentitySettings> identitySettingsOptions,
         LinkFactory linkFactory,
@@ -65,7 +65,8 @@ public static class RequestPendingEmailVerification
                 Id = Guid.CreateVersion7(),
                 UserId = domainEvent.UserId,
                 CreatedOnUtc = utcNow,
-                ExpiresOnUtc = utcNow.AddDays(lifetimeInDays)
+                ExpiresOnUtc = utcNow.AddDays(lifetimeInDays),
+                Type = EmailVerificationTokenType.EmailChangeVerification
             };
 
             var link = linkFactory.CreateEmailChangeActivationLink(token.UserId, token.Id);
