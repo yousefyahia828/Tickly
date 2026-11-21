@@ -33,12 +33,7 @@ internal sealed class LinkFactory(
 
     public string CreatePasswordResetLink(Guid userId, Guid tokenId)
     {
-        var path = linkGenerator.GetPathByName(
-                       ResetPassword.Endpoint.RouteName,
-                       new { userId, tokenId })
-                   ?? throw new InvalidOperationException("Could not create password reset link");
-
-        return ConstructLink(path);
+        return ConstructLink($"reset-password/{userId}/{tokenId}");
     }
 
     private string ConstructLink(string path)

@@ -36,7 +36,12 @@ public static class UserErrors
             Error.Failure(
                 "Users.InvalidEmailVerificationToken",
                 "The email verification link is invalid or has expired. Please request a new verification email.");
-
+    
+    public static readonly Error AlreadyHasEmailChangeRequest = 
+           Error.Conflict(
+               "Users.AlreadyHasEmailChangeRequest",
+               "This account already has an email change request.");
+    
     public static readonly Error InvalidPasswordResetToken =
             Error.Failure(
                 "Users.InvalidPasswordResetToken",

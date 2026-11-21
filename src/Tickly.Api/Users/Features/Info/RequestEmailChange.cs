@@ -46,15 +46,12 @@ public static class RequestEmailChange
                 return UserErrors.SameEmail;
             }
 
-            user.PendingEmail = command.NewEmail;
+            var result = user.RequestEmailChange(command.NewEmail);
 
-            user.Raise(new UserEmailChangeRequestedDomainEvent(
-                user.Id,
-                user.PendingEmail));
+            if (result.IsSuccess)
+                await dbContext.SaveChangesAsync(cancellationToken);
 
-            await dbContext.SaveChangesAsync(cancellationToken);
-
-            return Unit.Value;
+            return result;
         }
     }
 
@@ -80,7 +77,8 @@ public static class RequestEmailChange
                 Id = Guid.CreateVersion7(),
                 UserId = domainEvent.UserId,
                 CreatedOnUtc = utcNow,
-                ExpiresOnUtc = utcNow.AddDays(lifetimeInDays)
+                ExpiresOnUtc = utcNow.AddDays(lifetimeInDays),
+                Type = EmailVerificationTokenType.EmailChangeVerification
             };
 
             var link = linkFactory.CreateEmailChangeActivationLink(token.UserId, token.Id);

@@ -58,7 +58,7 @@ public static class ChangePassword
                 return UserErrors.SamePassword;
             }
 
-            user.PasswordHash = passwordHasher.Hash(command.NewPassword);
+            user.ChangePassword(passwordHasher.Hash(command.NewPassword));
 
             await dbContext.SaveChangesAsync(cancellationToken);
 

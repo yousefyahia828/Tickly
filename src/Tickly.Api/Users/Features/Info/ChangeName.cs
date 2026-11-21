@@ -39,8 +39,7 @@ public static class ChangeName
                 return UserErrors.SameUsername;
             }
 
-            user.FirstName = command.FirstName;
-            user.LastName = command.LastName;
+            user.ChangeUsername(command.FirstName, command.LastName);
 
             await dbContext.SaveChangesAsync(cancellationToken);
 

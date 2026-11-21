@@ -19,13 +19,10 @@ public static class CancelEmailChange
                 return UserErrors.NotFound(command.UserId);
             }
 
-            if (string.IsNullOrWhiteSpace(user.PendingEmail))
-            {
-                return UserErrors.NoPendingEmailFound;
-            }
+            var result =  user.CancelEmailChangeRequest();
 
-            user.PendingEmail = null;
-
+            if (result.IsFailure) return result;
+            
             await dbContext.EmailVerificationTokens
                 .Where(t => t.UserId == command.UserId)
                 .ExecuteDeleteAsync(cancellationToken);
