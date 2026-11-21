@@ -343,7 +343,7 @@ public sealed class VerifyPendingEmailHandlerTests : BaseHandlerTest
             "hashed-password");
 
         user.VerifyEmail();
-        user.PendingEmail = pendingEmail;
+        user.ConfirmEmailChangeRequest();
 
         user.ClearDomainEvents();
 
