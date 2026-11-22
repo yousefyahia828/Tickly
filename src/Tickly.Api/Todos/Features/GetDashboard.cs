@@ -6,7 +6,7 @@ namespace Tickly.Api.Todos.Features;
 
 public static class GetDashboard
 {
-    public sealed record TodoPreview(Guid Id, string Title, string Priority, string Status, DateTime DueOnUtc);
+    public sealed record TodoPreview(Guid Id, string Title, string Priority, string Status, DateTime DueOnUtc, bool IsScored);
     public sealed record Section(int Total, IReadOnlyList<TodoPreview> Items);
     public sealed record Response(Section Overdue, Section DueSoon, Section Pending);
 
@@ -51,7 +51,7 @@ public static class GetDashboard
             var items = await filtered
                 .OrderBy(t => t.DueOnUtc).ThenBy(t => t.Id)
                 .Take(size)
-                .Select(t => new TodoPreview(t.Id, t.Title, t.Priority.ToString(), status, t.DueOnUtc))
+                .Select(t => new TodoPreview(t.Id, t.Title, t.Priority.ToString(), status, t.DueOnUtc, t.IsScored))
                 .ToListAsync(cancellationToken);
 
             return new Section(total, items);
