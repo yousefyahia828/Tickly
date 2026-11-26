@@ -1,10 +1,53 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { notificationsApi } from '../../api';
 import { errorMessage } from '../../api/client';
 import { useAppData } from '../../context/AppDataContext';
-import { timeAgo } from '../../utils';
+import Icon from '../../Components/Icon';
+import { dueText, readNotificationBody, timeAgo } from '../../utils';
 
 const LIMIT = 20;
+const TYPES = {
+  'todo.duesoon': { icon: 'clock', label: 'Due soon', tone: 'amber' },
+  'todo.overdue': { icon: 'alert', label: 'Overdue', tone: 'red' },
+  'progress.levelup': { icon: 'star', label: 'Level up', tone: 'green' },
+};
+const FALLBACK = { icon: 'bell', label: 'Notification', tone: 'neutral' };
+
+function Tile({ n, onRead }) {
+  const meta = TYPES[n.type] ?? FALLBACK;
+  const { todo, text } = readNotificationBody(n);
+  return (
+    <li className={`ntile tone-${meta.tone} ${n.isRead ? 'is-read' : 'unread'}`}>
+      <div className="ntile-top">
+        <span className="ntile-icon"><Icon name={meta.icon} /></span>
+        <span className="ntile-label">{meta.label}</span>
+        {!n.isRead && <span className="ntile-dot" role="img" aria-label="Unread" />}
+      </div>
+
+      <h3 className="ntile-title">{n.title}</h3>
+
+      {todo ? (
+        <div className="ntile-todo">
+          <p className="ntile-todo-title">{todo.title}</p>
+          {todo.description ? <p className="ntile-todo-desc">{todo.description}</p> : null}
+          <p className="ntile-chips">
+            {todo.priority ? <span className={`chip prio-${String(todo.priority).toLowerCase()}`}>{todo.priority}</span> : null}
+            {todo.dueOnUtc ? <span className="chip">{dueText(todo.dueOnUtc)}</span> : null}
+          </p>
+        </div>
+      ) : text ? <p className="ntile-text">{text}</p> : null}
+
+      <div className="ntile-foot">
+        <time className="muted">{timeAgo(n.createdOnUtc)}</time>
+        <span className="ntile-actions">
+          {todo && <Link className="text-link" to={`/todos?searchTerms=${encodeURIComponent(todo.title)}`}>Open</Link>}
+          {!n.isRead && <button type="button" className="btn small" onClick={() => onRead(n)}>Mark read</button>}
+        </span>
+      </div>
+    </li>
+  );
+}
 
 export default function Notifications() {
   const { unread, refreshUnread } = useAppData();
@@ -27,7 +70,6 @@ export default function Notifications() {
   useEffect(() => { load(); }, [load]);
 
   const markRead = async (n) => {
-    if (n.isRead) return;
     try {
       await notificationsApi.read(n.id);
       setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, isRead: true } : x)));
@@ -48,27 +90,21 @@ export default function Notifications() {
         <h1>Notifications</h1>
         <button type="button" className="btn" onClick={markAll} disabled={unread === 0}>Mark all as read</button>
       </div>
-      <label className="check-row"><input type="checkbox" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} /><span>Show unread only</span></label>
+
+      <div className="seg" role="group" aria-label="Filter notifications">
+        <button type="button" className={!unreadOnly ? 'active' : ''} aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>All</button>
+        <button type="button" className={unreadOnly ? 'active' : ''} aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>
+          Unread{unread > 0 ? ` (${unread})` : ''}
+        </button>
+      </div>
+
       {error && <p className="form-error" role="alert">{error}</p>}
 
-      <section className="panel">
-        {items.length ? (
-          <ul className="notif-list">
-            {items.map((n) => (
-              <li key={n.id} className={n.isRead ? '' : 'unread'}>
-                <button type="button" onClick={() => markRead(n)} aria-label={n.isRead ? n.title : `${n.title}, mark as read`}>
-                  <span className="dot" aria-hidden="true" />
-                  <span className="notif-body">
-                    <strong>{n.title}</strong>
-                    {n.body ? <span className="muted">{n.body}</span> : null}
-                  </span>
-                  <time className="muted">{timeAgo(n.createdOnUtc)}</time>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="empty">{loading ? 'Loading…' : unreadOnly ? 'No unread notifications.' : 'No notifications yet.'}</p>}
-      </section>
+      {items.length ? (
+        <ul className="notif-grid">{items.map((n) => <Tile key={n.id} n={n} onRead={markRead} />)}</ul>
+      ) : (
+        <p className="empty panel">{loading ? 'Loading…' : unreadOnly ? 'You are all caught up.' : 'No notifications yet.'}</p>
+      )}
 
       {cursor && <div className="pager"><button type="button" className="btn" disabled={loading} onClick={() => load(cursor)}>Load more</button></div>}
     </>

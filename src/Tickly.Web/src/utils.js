@@ -23,3 +23,45 @@ export const timeAgo = (s) => {
   if (h < 24) return `${h} h ago`;
   return `${Math.floor(h / 24)} d ago`;
 };
+
+const PRIORITY_NAMES = ['Low', 'Medium', 'High'];
+
+// For todo.* notifications the API puts the whole todo in `body` as a JSON string.
+// Turn it into a clean object; anything else is plain text.
+export function readNotificationBody(n) {
+  if (!n.body) return { todo: null, text: '' };
+  if (String(n.type).startsWith('todo.')) {
+    try {
+      const raw = JSON.parse(n.body);
+      if (raw && typeof raw === 'object') {
+        const pick = (k) => raw[k] ?? raw[k[0].toUpperCase() + k.slice(1)];
+        const title = pick('title');
+        if (!title) return { todo: null, text: '' };
+        const prio = pick('priority');
+        return {
+          todo: {
+            title,
+            description: pick('description') || '',
+            priority: typeof prio === 'number' ? PRIORITY_NAMES[prio] : prio,
+            dueOnUtc: pick('dueOnUtc') ?? pick('dueOn'),
+          },
+          text: '',
+        };
+      }
+    } catch { /* not JSON: fall through to plain text */ }
+  }
+  return { todo: null, text: n.body };
+}
+
+const spell = (ms) => {
+  const m = Math.round(Math.abs(ms) / 60000);
+  if (m < 1) return 'a moment';
+  if (m < 60) return `${m} min`;
+  if (m < 1440) return `${Math.round(m / 60)} h`;
+  return `${Math.round(m / 1440)} d`;
+};
+export const dueText = (s) => {
+  if (!s) return '';
+  const diff = new Date(asUtc(s)).getTime() - Date.now();
+  return diff >= 0 ? `Due in ${spell(diff)}` : `Overdue by ${spell(diff)}`;
+};
