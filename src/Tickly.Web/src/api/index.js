@@ -6,18 +6,14 @@ const data = (res) => res.data;
 export const PRIORITIES = ['Low', 'Medium', 'High'];
 export const priorityToInt = (name) => Math.max(0, PRIORITIES.indexOf(name));
 
-// The spec declares this endpoint as GET with a JSON body, which browsers cannot send.
-// Switch RESET_PASSWORD_METHOD to 'get' only if the backend keeps it that way and reads query/route values.
-const RESET_PASSWORD_METHOD = 'post';
-
 export const authApi = {
+  logout: () => api.post('/auth/logout'),
   login: (email, password) => api.post('/auth/login', { email, password }).then(data),
   register: (body) => api.post('/auth/register', body).then(data),
   requestEmailVerification: () => api.post('/auth/request-email-verification'),
   forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
   resetPassword: (userId, tokenId, body) =>
-    api.request({ method: RESET_PASSWORD_METHOD, url: `/auth/reset-password/${userId}/${tokenId}`, data: body }),
-  verifyEmail: (userId, tokenId) => api.get(`/auth/verify-email/${userId}/${tokenId}`),
+    api.post(`/auth/reset-password/${userId}/${tokenId}`, body),
 };
 
 export const usersApi = {
@@ -27,7 +23,6 @@ export const usersApi = {
   requestEmailChange: (newEmail) => api.post('/users/request-email-change', { newEmail }),
   cancelEmailChange: () => api.post('/users/cancel-email-change'),
   requestEmailChangeVerification: () => api.post('/users/request-email-change-verification'),
-  verifyEmailChange: (userId, tokenId) => api.get(`/users/verify-email-change/${userId}/${tokenId}`),
 };
 
 const clean = (params) =>

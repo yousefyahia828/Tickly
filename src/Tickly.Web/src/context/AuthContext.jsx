@@ -42,8 +42,9 @@ export function AuthProvider({ children }) {
     return login(form.email, form.password);
   }, [login]);
 
-  // The API has no logout endpoint: this clears the local session only.
-  const logout = useCallback(() => {
+  // Tells the API to drop the refresh cookie, then clears the local session either way.
+  const logout = useCallback(async () => {
+    try { await authApi.logout(); } catch { /* clear locally anyway */ }
     tokenStore.clear();
     setUser(null);
   }, []);

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { gsap } from 'gsap';
 import { authApi } from '../../api';
 import { errorMessage } from '../../api/client';
@@ -28,7 +29,8 @@ function Field({ id, label, icon, right, ...input }) {
 // Real auth form. The lamp must be on to submit: if it is off, submitting pulls the cord instead.
 export default function AuthCard({ lampApi }) {
   const { login, register } = useAuth();
-  const [view, setView] = useState('signin');
+  const [sp] = useSearchParams();
+  const [view, setView] = useState(sp.get('view') === 'forgot' ? 'forgot' : 'signin');
   const [form, setForm] = useState(EMPTY);
   const [showPass, setShowPass] = useState(false);
   const [busy, setBusy] = useState(false);

@@ -1,0 +1,71 @@
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { authApi } from '../../api';
+import { errorMessage } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
+import Icon from '../../Components/Icon';
+import PublicShell from './PublicShell';
+
+const CONTENT = {
+  'email-verification': {
+    title: 'Verification link expired',
+    text: 'This email verification link is invalid or has expired. Request a new one and open it within its time limit.',
+  },
+  'password-reset': {
+    title: 'Reset link expired',
+    text: 'This password reset link is invalid or has expired. Request a new reset link to choose a new password.',
+  },
+};
+const GENERIC = { title: 'Link not valid', text: 'This link is invalid or has expired.' };
+
+function ResendVerification() {
+  const [state, setState] = useState({ busy: false, sent: false, error: '' });
+  const send = async () => {
+    setState({ busy: true, sent: false, error: '' });
+    try { await authApi.requestEmailVerification(); setState({ busy: false, sent: true, error: '' }); }
+    catch (e) { setState({ busy: false, sent: false, error: errorMessage(e) }); }
+  };
+  return (
+    <>
+      {state.sent && <p className="form-notice" role="status">A new verification email is on its way.</p>}
+      {state.error && <p className="form-error" role="alert">{state.error}</p>}
+      {!state.sent && <button type="button" className="btn primary" onClick={send} disabled={state.busy}>Send a new verification email</button>}
+    </>
+  );
+}
+
+// Landing page for expired or invalid email links: /invalid-link?type=email-verification | password-reset
+export default function InvalidLink() {
+  const [sp] = useSearchParams();
+  const type = sp.get('type');
+  const { title, text } = CONTENT[type] ?? GENERIC;
+  const { user, ready } = useAuth();
+
+  return (
+    <PublicShell title={title}>
+      <span className="status-icon" aria-hidden="true"><Icon name="alert" /></span>
+      <p className="muted">{text}</p>
+
+      {ready && type === 'email-verification' && (user ? (
+        <>
+          <ResendVerification />
+          <Link className="text-link" to="/dashboard">Go to dashboard</Link>
+        </>
+      ) : (
+        <>
+          <p className="muted">Sign in to request a new verification email.</p>
+          <Link className="btn primary" to="/">Go to sign in</Link>
+        </>
+      ))}
+
+      {type === 'password-reset' && (
+        <>
+          <Link className="btn primary" to="/?view=forgot">Request a new reset link</Link>
+          <Link className="text-link" to="/">Back to sign in</Link>
+        </>
+      )}
+
+      {!CONTENT[type] && <Link className="btn primary" to="/">Go to home</Link>}
+    </PublicShell>
+  );
+}

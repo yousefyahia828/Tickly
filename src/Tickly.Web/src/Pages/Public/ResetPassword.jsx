@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { authApi } from '../../api';
 import { errorMessage } from '../../api/client';
 import PublicShell from './PublicShell';
 
 export default function ResetPassword() {
   const { userId, tokenId } = useParams();
+  const navigate = useNavigate();
   const [form, setForm] = useState({ password: '', confirmPassword: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -16,7 +17,11 @@ export default function ResetPassword() {
     e.preventDefault();
     setBusy(true); setError('');
     try { await authApi.resetPassword(userId, tokenId, form); setDone(true); }
-    catch (err) { setError(errorMessage(err, 'This link is invalid or has expired.')); setBusy(false); }
+    catch (err) {
+      // 409 means the token can no longer be used: send the person to the invalid-link page.
+      if (err?.response?.status === 409) { navigate('/invalid-link?type=password-reset', { replace: true }); return; }
+      setError(errorMessage(err)); setBusy(false);
+    }
   };
 
   if (done) {

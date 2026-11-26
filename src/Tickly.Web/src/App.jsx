@@ -8,7 +8,7 @@ import Todos from './Pages/Todos/Todos';
 import Notifications from './Pages/Notifications/Notifications';
 import Profile from './Pages/Profile/Profile';
 import ResetPassword from './Pages/Public/ResetPassword';
-import { VerifyEmail, VerifyEmailChange } from './Pages/Public/LinkResult';
+import InvalidLink from './Pages/Public/InvalidLink';
 
 function App() {
   return (
@@ -17,9 +17,8 @@ function App() {
         <Routes>
           <Route path="/" element={<GuestRoute><Home /></GuestRoute>} />
 
-          {/* Links sent by email. Point the backend's email templates at these paths. */}
-          <Route path="/verify-email/:userId/:tokenId" element={<VerifyEmail />} />
-          <Route path="/verify-email-change/:userId/:tokenId" element={<VerifyEmailChange />} />
+          {/* Email links: the API verifies and redirects here when a link is bad. */}
+          <Route path="/invalid-link" element={<InvalidLink />} />
           <Route path="/reset-password/:userId/:tokenId" element={<ResetPassword />} />
 
           <Route element={<ProtectedRoute />}>
