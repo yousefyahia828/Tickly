@@ -4,6 +4,7 @@ import { PRIORITIES, priorityToInt, todosApi } from '../../api';
 import { errorMessage } from '../../api/client';
 import { fromLocalInput, toLocalInput } from '../../utils';
 import Modal from '../Modal';
+import Select from '../ui/Select';
 
 // Create (todo = null) or edit. Due date is changed through the separate reschedule action.
 export default function TodoModal({ todo, onClose, onSaved }) {
@@ -46,10 +47,10 @@ export default function TodoModal({ todo, onClose, onSaved }) {
         <label className="field"><span>Description</span>
           <textarea rows="3" value={form.description} onChange={set('description')} disabled={loading} /></label>
         <div className="field-row">
-          <label className="field"><span>Priority</span>
-            <select value={form.priority} onChange={set('priority')} disabled={loading}>
-              {PRIORITIES.map((p) => <option key={p}>{p}</option>)}
-            </select></label>
+          <div className="field"><span>Priority</span>
+            <Select label="Priority" value={form.priority} onChange={(v) => setForm((f) => ({ ...f, priority: v }))}
+              options={[{ value: 'Low', label: 'Low', tone: 'green' }, { value: 'Medium', label: 'Medium', tone: 'amber' }, { value: 'High', label: 'High', tone: 'red' }]} />
+          </div>
           {!editing && (
             <label className="field"><span>Due</span>
               <input required type="datetime-local" value={form.due} onChange={set('due')} /></label>

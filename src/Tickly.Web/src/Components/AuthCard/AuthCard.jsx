@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { gsap } from 'gsap';
 import { toast } from 'react-toastify';
 import { authApi } from '../../api';
-import { errorMessage } from '../../api/client';
+import { MOCK, errorMessage } from '../../api/client';
+import { DEMO } from '../../api/mock';
 import { useAuth } from '../../context/AuthContext';
 import Icon from '../Icon';
 import PasswordStrength from '../PasswordStrength';
@@ -120,6 +121,13 @@ export default function AuthCard({ lampApi }) {
           )}
 
           {view === 'register' && <PasswordStrength value={form.password} />}
+
+          {MOCK && view === 'signin' && (
+            <p className="form-notice">
+              Demo mode, no backend needed.{' '}
+              <button type="button" className="link-btn" onClick={() => setForm((f) => ({ ...f, email: DEMO.email, password: DEMO.password }))}>Use the demo account</button>
+            </p>
+          )}
 
           {error && <p className="form-error" role="alert">{error}</p>}
           {notice && <p className="form-notice" role="status">{notice}</p>}

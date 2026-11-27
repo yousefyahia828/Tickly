@@ -1,0 +1,362 @@
+import { AxiosError } from 'axios';
+
+// In-browser fake of the Tickly API, used when VITE_USE_MOCK=true. It is an axios adapter,
+// so every request in the app goes through it exactly like a real HTTP call. Data lives in
+// localStorage (clear the "tickly-mock-db-v1" key to reset the demo).
+
+export const DEMO = { email: 'demo@tickly.app', password: 'Demo1234!' };
+export const mockEvents = new EventTarget(); // stands in for the SignalR messages
+
+const KEY = 'tickly-mock-db-v1';
+const REFRESH_KEY = 'tickly-mock-refresh';
+const DELAY = 250;
+const H = 3600e3;
+const D = 24 * H;
+const PRIORITIES = ['Low', 'Medium', 'High'];
+
+const memory = new Map();
+const ls = {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return memory.get(k) ?? null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { memory.set(k, v); } },
+  remove: (k) => { try { localStorage.removeItem(k); } catch { memory.delete(k); } },
+};
+
+const uid = () => crypto.randomUUID();
+const iso = (offsetMs = 0) => new Date(Date.now() + offsetMs).toISOString();
+
+class Fail extends Error {
+  constructor(status, title, detail, errors) { super(title); Object.assign(this, { status, title, detail, errors }); }
+  problem() { return { status: this.status, title: this.title, detail: this.detail, ...(this.errors ? { errors: this.errors } : {}) }; }
+}
+const ok = (data) => ({ status: 200, data });
+const none = () => ({ status: 204, data: '' });
+
+// ---------- model helpers ----------
+const levelOf = (points) => Math.floor(points / 100) + 1;
+const maxActive = (level) => 8 + (level - 1) * 2;
+const statusOf = (t) => {
+  if (t.completedOnUtc) return 'Completed';
+  const left = new Date(t.dueOnUtc).getTime() - Date.now();
+  return left < 0 ? 'Overdue' : left < D ? 'DueSoon' : 'Pending';
+};
+const toTodo = (t) => ({
+  id: t.id, title: t.title, description: t.description, priority: t.priority, status: statusOf(t),
+  dueOnUtc: t.dueOnUtc, isCompleted: Boolean(t.completedOnUtc), completedOnUtc: t.completedOnUtc,
+  isScored: t.isScored, createdOnUtc: t.createdOnUtc,
+});
+const toMe = (u) => ({
+  id: u.id, firstName: u.firstName, lastName: u.lastName, fullName: `${u.firstName} ${u.lastName}`.trim(),
+  email: u.email, emailVerified: u.emailVerified, pendingEmail: u.pendingEmail,
+});
+const toNotification = ({ userId, ...n }) => n; // eslint-disable-line no-unused-vars
+
+function seedFor(user) {
+  const mk = (title, description, priority, dueMs, extra = {}) => ({
+    id: uid(), userId: user.id, title, description, priority, dueOnUtc: iso(dueMs),
+    createdOnUtc: iso(-2 * D), completedOnUtc: null, isScored: true, ...extra,
+  });
+  const todos = [
+    mk('Finish the project report', 'Summarize the Q4 results for the team.', 'High', -5 * H),
+    mk('Reply to the client email', '', 'Medium', -26 * H),
+    mk('Prepare Monday slides', 'Add the new charts.', 'High', 6 * H),
+    mk('Book the dentist', '', 'Low', 18 * H),
+    mk('Plan the weekend trip', 'Hotel, train tickets and route.', 'Medium', 3 * D),
+    mk('Clean up the inbox', '', 'Low', 5 * D),
+    mk('Renew the gym membership', '', 'Low', -3 * D, { completedOnUtc: iso(-4 * D) }),
+  ];
+  const note = (type, title, todo, minutesAgo, isRead = false) => ({
+    id: uid(), userId: user.id, type, title, body: JSON.stringify(toTodo(todo)),
+    subjectId: todo.id, subjectType: 'todo', isRead, createdOnUtc: iso(-minutesAgo * 60000),
+  });
+  const notifications = [
+    note('todo.overdue', 'Todo overdue', todos[0], 120),
+    note('todo.duesoon', 'Todo due soon', todos[2], 35),
+    { id: uid(), userId: user.id, type: 'progress.levelup', title: 'Level up!',
+      body: `Your active todo limit is now ${maxActive(2)}.`, subjectId: null, subjectType: 'progress',
+      isRead: true, createdOnUtc: iso(-2 * D) },
+  ];
+  return { todos, notifications };
+}
+
+function createDb() {
+  const demo = { id: uid(), firstName: 'Demo', lastName: 'User', email: DEMO.email, password: DEMO.password, emailVerified: false, pendingEmail: null, points: 120 };
+  const { todos, notifications } = seedFor(demo);
+  return { users: [demo], todos, notifications };
+}
+
+let db = null;
+function getDb() {
+  if (db) return db;
+  try { db = JSON.parse(ls.get(KEY)); } catch { db = null; }
+  if (!db?.users) { db = createDb(); save(); }
+  return db;
+}
+function save() { ls.set(KEY, JSON.stringify(db)); }
+
+const emit = (name, detail) => mockEvents.dispatchEvent(new CustomEvent(name, { detail }));
+function push(user, partial) {
+  const n = { id: uid(), userId: user.id, subjectId: null, subjectType: null, body: null, isRead: false, createdOnUtc: iso(), ...partial };
+  getDb().notifications.push(n);
+  save();
+  emit('notification.created', toNotification(n));
+  return n;
+}
+
+// Used by the realtime bridge to demo a live push a few seconds after opening the app.
+export function pushDemoNotification() {
+  const d = getDb();
+  const id = ls.get(REFRESH_KEY);
+  const user = d.users.find((u) => u.id === id);
+  if (!user) return;
+  const todo = d.todos.find((t) => t.userId === user.id && !t.completedOnUtc && statusOf(t) === 'Pending');
+  if (!todo) return;
+  push(user, { type: 'todo.duesoon', title: 'Todo due soon', body: JSON.stringify(toTodo(todo)), subjectId: todo.id, subjectType: 'todo' });
+}
+
+// ---------- request context ----------
+function currentUser(config) {
+  const h = config.headers;
+  const raw = String(h?.get?.('Authorization') ?? h?.Authorization ?? '');
+  const id = /^Bearer mock\.(.+)$/.exec(raw)?.[1];
+  const user = getDb().users.find((u) => u.id === id);
+  if (!user) throw new Fail(401, 'Unauthorized', 'You need to sign in.');
+  return user;
+}
+const owned = (user, id) => {
+  const t = getDb().todos.find((x) => x.id === id && x.userId === user.id);
+  if (!t) throw new Fail(404, 'Todo not found', 'This todo does not exist.');
+  return t;
+};
+const required = (cond, field, message) => {
+  if (!cond) throw new Fail(400, 'Validation failed', message, { [field]: [message] });
+};
+const activeCount = (user) => getDb().todos.filter((t) => t.userId === user.id && !t.completedOnUtc).length;
+const assertSlot = (user) => {
+  const max = maxActive(levelOf(user.points));
+  if (activeCount(user) >= max) throw new Fail(409, 'Active todo limit reached', `You can have up to ${max} active todos. Complete one to add another.`);
+};
+const emailTaken = (email, exceptId) => getDb().users.some((u) => u.email.toLowerCase() === email.toLowerCase() && u.id !== exceptId);
+
+// ---------- routes ----------
+const routes = [
+  // auth
+  ['post', /^\/auth\/register$/, ({ body }) => {
+    required(/^\S+@\S+\.\S+$/.test(body.email ?? ''), 'Email', 'Enter a valid email address.');
+    required((body.password ?? '').length >= 8, 'Password', 'Password must be at least 8 characters.');
+    required(body.firstName?.trim() && body.lastName?.trim(), 'FirstName', 'First and last name are required.');
+    if (emailTaken(body.email)) throw new Fail(409, 'Email already in use', 'An account with this email already exists.');
+    const user = { id: uid(), firstName: body.firstName.trim(), lastName: body.lastName.trim(), email: body.email.trim(), password: body.password, emailVerified: false, pendingEmail: null, points: 0 };
+    const { todos, notifications } = seedFor(user);
+    getDb().users.push(user); getDb().todos.push(...todos.slice(0, 6)); getDb().notifications.push(...notifications.slice(0, 2));
+    save();
+    return ok(user.id);
+  }],
+  ['post', /^\/auth\/login$/, ({ body }) => {
+    const user = getDb().users.find((u) => u.email.toLowerCase() === String(body.email ?? '').toLowerCase() && u.password === body.password);
+    if (!user) throw new Fail(401, 'Invalid credentials', 'The email or password is incorrect.');
+    ls.set(REFRESH_KEY, user.id);
+    return ok({ accessToken: `mock.${user.id}` });
+  }],
+  ['post', /^\/auth\/refresh$/, () => {
+    const user = getDb().users.find((u) => u.id === ls.get(REFRESH_KEY));
+    if (!user) throw new Fail(401, 'Unauthorized', 'No active session.');
+    return ok({ accessToken: `mock.${user.id}` });
+  }],
+  ['post', /^\/auth\/logout$/, () => { ls.remove(REFRESH_KEY); return none(); }],
+  ['post', /^\/auth\/forgot-password$/, () => none()],
+  ['post', /^\/auth\/reset-password\/[^/]+\/[^/]+$/, ({ body }) => {
+    required((body.password ?? '').length >= 8, 'Password', 'Password must be at least 8 characters.');
+    required(body.password === body.confirmPassword, 'ConfirmPassword', 'Passwords do not match.');
+    return none();
+  }],
+  ['post', /^\/auth\/request-email-verification$/, ({ config }) => {
+    const user = currentUser(config);
+    if (user.emailVerified) throw new Fail(409, 'Already verified', 'Your email is already verified.');
+    // Demo: pretend the person opened the link a few seconds later.
+    setTimeout(() => {
+      user.emailVerified = true; save();
+      emit('email.verified');
+    }, 5000);
+    return none();
+  }],
+
+  // users
+  ['get', /^\/users\/me$/, ({ config }) => ok(toMe(currentUser(config)))],
+  ['put', /^\/users\/change-username$/, ({ config, body }) => {
+    const user = currentUser(config);
+    required(body.firstName?.trim() && body.lastName?.trim(), 'FirstName', 'First and last name are required.');
+    Object.assign(user, { firstName: body.firstName.trim(), lastName: body.lastName.trim() }); save();
+    return none();
+  }],
+  ['put', /^\/users\/change-password$/, ({ config, body }) => {
+    const user = currentUser(config);
+    required(body.currentPassword === user.password, 'CurrentPassword', 'Current password is incorrect.');
+    required((body.newPassword ?? '').length >= 8, 'NewPassword', 'Password must be at least 8 characters.');
+    required(body.newPassword === body.confirmNewPassword, 'ConfirmNewPassword', 'Passwords do not match.');
+    user.password = body.newPassword;
+    if (body.logoutOtherSessions) user.sessionsRevokedAt = iso(); // demo: nothing else to sign out
+    save();
+    return none();
+  }],
+  ['post', /^\/users\/request-email-change$/, ({ config, body }) => {
+    const user = currentUser(config);
+    required(/^\S+@\S+\.\S+$/.test(body.newEmail ?? ''), 'NewEmail', 'Enter a valid email address.');
+    if (emailTaken(body.newEmail, user.id)) throw new Fail(409, 'Email already in use', 'An account with this email already exists.');
+    user.pendingEmail = body.newEmail.trim(); save();
+    // Demo: pretend the new address was confirmed a few seconds later.
+    const target = user.pendingEmail;
+    setTimeout(() => {
+      if (user.pendingEmail !== target) return; // cancelled meanwhile
+      Object.assign(user, { email: target, pendingEmail: null }); save();
+      emit('pending-email.verified');
+    }, 6000);
+    return none();
+  }],
+  ['post', /^\/users\/cancel-email-change$/, ({ config }) => { const u = currentUser(config); u.pendingEmail = null; save(); return none(); }],
+  ['post', /^\/users\/request-email-change-verification$/, ({ config }) => {
+    if (!currentUser(config).pendingEmail) throw new Fail(409, 'No pending change', 'There is no email change to confirm.');
+    return none();
+  }],
+
+  // progress
+  ['get', /^\/progress$/, ({ config }) => {
+    const user = currentUser(config);
+    const level = levelOf(user.points);
+    return ok({ level, points: user.points, nextLevel: level + 1, pointsToNextLevel: level * 100 - user.points, activeTodos: activeCount(user), maxActiveTodos: maxActive(level) });
+  }],
+
+  // todos
+  ['get', /^\/todos\/dashboard$/, ({ config, params }) => {
+    const user = currentUser(config);
+    const size = Number(params.previewSize) || 5;
+    const mine = getDb().todos.filter((t) => t.userId === user.id && !t.completedOnUtc).sort((a, b) => new Date(a.dueOnUtc) - new Date(b.dueOnUtc));
+    const section = (status) => { const all = mine.filter((t) => statusOf(t) === status); return { total: all.length, items: all.slice(0, size).map(toTodo) }; };
+    return ok({ overdue: section('Overdue'), dueSoon: section('DueSoon'), pending: section('Pending') });
+  }],
+  ['get', /^\/todos$/, ({ config, params }) => {
+    const user = currentUser(config);
+    const q = String(params.searchTerms ?? '').trim().toLowerCase();
+    let list = getDb().todos.filter((t) => t.userId === user.id);
+    if (q) list = list.filter((t) => `${t.title} ${t.description}`.toLowerCase().includes(q));
+    if (params.status) list = list.filter((t) => (params.status === 'Active' ? !t.completedOnUtc : statusOf(t) === params.status));
+    if (params.priority) list = list.filter((t) => t.priority === params.priority);
+    const dir = params.sortDirection === 'Desc' ? -1 : 1;
+    const key = { Priority: (t) => PRIORITIES.indexOf(t.priority), CreatedOn: (t) => new Date(t.createdOnUtc).getTime() }[params.sortBy] ?? ((t) => new Date(t.dueOnUtc).getTime());
+    list.sort((a, b) => (Boolean(a.completedOnUtc) - Boolean(b.completedOnUtc)) || (key(a) - key(b)) * dir);
+    const pageSize = Number(params.pageSize) || 10;
+    const page = Math.max(1, Number(params.page) || 1);
+    return ok({ items: list.slice((page - 1) * pageSize, page * pageSize).map(toTodo), page, pageSize, totalCount: list.length, hasNextPage: page * pageSize < list.length, hasPreviousPage: page > 1 });
+  }],
+  ['get', /^\/todos\/([^/]+)$/, ({ config, match }) => ok(toTodo(owned(currentUser(config), match[1])))],
+  ['post', /^\/todos\/create$/, ({ config, body }) => {
+    const user = currentUser(config);
+    required(body.title?.trim(), 'Title', 'Title is required.');
+    required(body.dueOnUtc, 'DueOnUtc', 'Due date is required.');
+    assertSlot(user);
+    const todo = { id: uid(), userId: user.id, title: body.title.trim(), description: body.description ?? '', priority: PRIORITIES[body.priority] ?? 'Medium', dueOnUtc: body.dueOnUtc, createdOnUtc: iso(), completedOnUtc: null, isScored: body.isScored !== false };
+    getDb().todos.push(todo); save();
+    return ok(todo.id);
+  }],
+  ['put', /^\/todos\/([^/]+)\/due-date$/, ({ config, match, body }) => {
+    const t = owned(currentUser(config), match[1]);
+    required(body.dueOnUtc, 'DueOnUtc', 'Due date is required.');
+    t.dueOnUtc = body.dueOnUtc; save();
+    return none();
+  }],
+  ['put', /^\/todos\/([^/]+)$/, ({ config, match, body }) => {
+    const t = owned(currentUser(config), match[1]);
+    if (body.title != null) { required(body.title.trim(), 'Title', 'Title is required.'); t.title = body.title.trim(); }
+    if (body.description != null) t.description = body.description;
+    if (body.priority != null) t.priority = PRIORITIES[body.priority] ?? t.priority;
+    save();
+    return none();
+  }],
+  ['delete', /^\/todos\/([^/]+)$/, ({ config, match }) => {
+    const user = currentUser(config);
+    const t = owned(user, match[1]);
+    getDb().todos = getDb().todos.filter((x) => x !== t); save();
+    return none();
+  }],
+  ['post', /^\/todos\/([^/]+)\/complete$/, ({ config, match }) => {
+    const user = currentUser(config);
+    const t = owned(user, match[1]);
+    if (t.completedOnUtc) throw new Fail(409, 'Already completed', 'This todo is already completed.');
+    t.completedOnUtc = iso();
+    if (t.isScored) {
+      const before = levelOf(user.points);
+      const gained = (PRIORITIES.indexOf(t.priority) + 1) * 10;
+      user.points += gained;
+      const after = levelOf(user.points);
+      emit('progress.changed', { points: user.points, level: after, difference: gained });
+      if (after > before) {
+        push(user, { type: 'progress.levelup', title: 'Level up!', body: `Your active todo limit is now ${maxActive(after)}.`, subjectType: 'progress' });
+      }
+    }
+    save();
+    return none();
+  }],
+  ['post', /^\/todos\/([^/]+)\/reopen$/, ({ config, match, body }) => {
+    const user = currentUser(config);
+    const t = owned(user, match[1]);
+    if (!t.completedOnUtc) throw new Fail(409, 'Not completed', 'Only completed todos can be reopened.');
+    assertSlot(user);
+    t.completedOnUtc = null;
+    t.dueOnUtc = body.dueOnUtc ?? (new Date(t.dueOnUtc) < new Date() ? iso(D) : t.dueOnUtc);
+    save();
+    return none();
+  }],
+
+  // notifications
+  ['get', /^\/notifications\/unread-count$/, ({ config }) => {
+    const user = currentUser(config);
+    return ok({ unreadNotificationsCount: getDb().notifications.filter((n) => n.userId === user.id && !n.isRead).length });
+  }],
+  ['get', /^\/notifications$/, ({ config, params }) => {
+    const user = currentUser(config);
+    let list = getDb().notifications.filter((n) => n.userId === user.id).sort((a, b) => new Date(b.createdOnUtc) - new Date(a.createdOnUtc));
+    if (params.unreadOnly === true || params.unreadOnly === 'true') list = list.filter((n) => !n.isRead);
+    const limit = Number(params.limit) || 20;
+    const start = Number(params.cursor) || 0;
+    const end = start + limit;
+    return ok({ items: list.slice(start, end).map(toNotification), nextCursor: end < list.length ? String(end) : null });
+  }],
+  ['post', /^\/notifications\/read-all$/, ({ config }) => {
+    const user = currentUser(config);
+    const unread = getDb().notifications.filter((n) => n.userId === user.id && !n.isRead);
+    unread.forEach((n) => { n.isRead = true; }); save();
+    return ok({ readCount: unread.length });
+  }],
+  ['post', /^\/notifications\/([^/]+)\/read$/, ({ config, match }) => {
+    const user = currentUser(config);
+    const n = getDb().notifications.find((x) => x.id === match[1] && x.userId === user.id);
+    if (!n) throw new Fail(404, 'Notification not found', 'This notification does not exist.');
+    n.isRead = true; save();
+    return none();
+  }],
+];
+
+// ---------- axios adapter ----------
+const parseBody = (data) => {
+  if (!data) return {};
+  if (typeof data === 'string') { try { return JSON.parse(data); } catch { return {}; } }
+  return data;
+};
+
+export default function mockAdapter(config) {
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      try {
+        const method = String(config.method ?? 'get').toLowerCase();
+        const url = String(config.url ?? '').split('?')[0];
+        const route = routes.find(([m, re]) => m === method && re.test(url));
+        if (!route) throw new Fail(404, 'Not found', `The demo API has no ${method.toUpperCase()} ${url}.`);
+        const result = route[2]({ config, body: parseBody(config.data), params: config.params ?? {}, match: route[1].exec(url) });
+        resolve({ data: result.data, status: result.status, statusText: 'OK', headers: {}, config, request: {} });
+      } catch (e) {
+        const fail = e instanceof Fail ? e : new Fail(500, 'Demo API error', String(e?.message ?? e));
+        if (!(e instanceof Fail)) console.error(e);
+        reject(new AxiosError(fail.title, 'ERR_BAD_REQUEST', config, {}, { status: fail.status, statusText: '', headers: {}, config, data: fail.problem() }));
+      }
+    }, DELAY);
+  });
+}
