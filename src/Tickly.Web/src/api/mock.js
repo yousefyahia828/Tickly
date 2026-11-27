@@ -26,7 +26,14 @@ const iso = (offsetMs = 0) => new Date(Date.now() + offsetMs).toISOString();
 
 class Fail extends Error {
   constructor(status, title, detail, errors) { super(title); Object.assign(this, { status, title, detail, errors }); }
-  problem() { return { status: this.status, title: this.title, detail: this.detail, ...(this.errors ? { errors: this.errors } : {}) }; }
+  // Same shape as the real API (CustomResults): errors is a list of { code, field, description };
+  // field is only set for validation errors.
+  problem() {
+    const errors = this.errors
+      ? Object.entries(this.errors).flatMap(([field, msgs]) => msgs.map((description) => ({ code: field, field, description })))
+      : [{ code: this.title.includes('.') ? this.title : this.title.replace(/\W+/g, ''), field: null, description: this.detail }];
+    return { status: this.status, title: this.title, errors };
+  }
 }
 const ok = (data) => ({ status: 200, data });
 const none = () => ({ status: 204, data: '' });
@@ -141,9 +148,9 @@ const emailTaken = (email, exceptId) => getDb().users.some((u) => u.email.toLowe
 const routes = [
   // auth
   ['post', /^\/auth\/register$/, ({ body }) => {
-    required(/^\S+@\S+\.\S+$/.test(body.email ?? ''), 'Email', 'Enter a valid email address.');
-    required((body.password ?? '').length >= 8, 'Password', 'Password must be at least 8 characters.');
-    required(body.firstName?.trim() && body.lastName?.trim(), 'FirstName', 'First and last name are required.');
+    required(/^\S+@\S+\.\S+$/.test(body.email ?? ''), 'email', 'Enter a valid email address.');
+    required((body.password ?? '').length >= 8, 'password', 'Password must be at least 8 characters.');
+    required(body.firstName?.trim() && body.lastName?.trim(), 'firstName', 'First and last name are required.');
     if (emailTaken(body.email)) throw new Fail(409, 'Email already in use', 'An account with this email already exists.');
     const user = { id: uid(), firstName: body.firstName.trim(), lastName: body.lastName.trim(), email: body.email.trim(), password: body.password, emailVerified: false, pendingEmail: null, points: 0 };
     const { todos, notifications } = seedFor(user);
@@ -165,8 +172,8 @@ const routes = [
   ['post', /^\/auth\/logout$/, () => { ls.remove(REFRESH_KEY); return none(); }],
   ['post', /^\/auth\/forgot-password$/, () => none()],
   ['post', /^\/auth\/reset-password\/[^/]+\/[^/]+$/, ({ body }) => {
-    required((body.password ?? '').length >= 8, 'Password', 'Password must be at least 8 characters.');
-    required(body.password === body.confirmPassword, 'ConfirmPassword', 'Passwords do not match.');
+    required((body.password ?? '').length >= 8, 'password', 'Password must be at least 8 characters.');
+    required(body.password === body.confirmPassword, 'confirmPassword', 'Passwords do not match.');
     return none();
   }],
   ['post', /^\/auth\/request-email-verification$/, ({ config }) => {
@@ -184,23 +191,23 @@ const routes = [
   ['get', /^\/users\/me$/, ({ config }) => ok(toMe(currentUser(config)))],
   ['put', /^\/users\/change-username$/, ({ config, body }) => {
     const user = currentUser(config);
-    required(body.firstName?.trim() && body.lastName?.trim(), 'FirstName', 'First and last name are required.');
+    required(body.firstName?.trim() && body.lastName?.trim(), 'firstName', 'First and last name are required.');
     Object.assign(user, { firstName: body.firstName.trim(), lastName: body.lastName.trim() }); save();
     return none();
   }],
   ['put', /^\/users\/change-password$/, ({ config, body }) => {
     const user = currentUser(config);
-    required(body.currentPassword === user.password, 'CurrentPassword', 'Current password is incorrect.');
-    required((body.newPassword ?? '').length >= 8, 'NewPassword', 'Password must be at least 8 characters.');
-    required(body.newPassword === body.confirmNewPassword, 'ConfirmNewPassword', 'Passwords do not match.');
+    if (body.currentPassword !== user.password) throw new Fail(400, 'Users.InvalidPassword', 'The current password is incorrect.'); // Error.Failure: 400 with no field
+    required((body.newPassword ?? '').length >= 8, 'newPassword', 'Password must be at least 8 characters.');
+    required(body.newPassword === body.confirmNewPassword, 'confirmNewPassword', 'Passwords do not match.');
     user.password = body.newPassword;
-    if (body.logoutOtherSessions) user.sessionsRevokedAt = iso(); // demo: nothing else to sign out
+    if (body.revokeOtherSessions) user.sessionsRevokedAt = iso(); // demo: nothing else to sign out
     save();
     return none();
   }],
   ['post', /^\/users\/request-email-change$/, ({ config, body }) => {
     const user = currentUser(config);
-    required(/^\S+@\S+\.\S+$/.test(body.newEmail ?? ''), 'NewEmail', 'Enter a valid email address.');
+    required(/^\S+@\S+\.\S+$/.test(body.newEmail ?? ''), 'newEmail', 'Enter a valid email address.');
     if (emailTaken(body.newEmail, user.id)) throw new Fail(409, 'Email already in use', 'An account with this email already exists.');
     user.pendingEmail = body.newEmail.trim(); save();
     // Demo: pretend the new address was confirmed a few seconds later.
@@ -250,8 +257,8 @@ const routes = [
   ['get', /^\/todos\/([^/]+)$/, ({ config, match }) => ok(toTodo(owned(currentUser(config), match[1])))],
   ['post', /^\/todos\/create$/, ({ config, body }) => {
     const user = currentUser(config);
-    required(body.title?.trim(), 'Title', 'Title is required.');
-    required(body.dueOnUtc, 'DueOnUtc', 'Due date is required.');
+    required(body.title?.trim(), 'title', 'Title is required.');
+    required(body.dueOnUtc, 'dueOnUtc', 'Due date is required.');
     assertSlot(user);
     const todo = { id: uid(), userId: user.id, title: body.title.trim(), description: body.description ?? '', priority: PRIORITIES[body.priority] ?? 'Medium', dueOnUtc: body.dueOnUtc, createdOnUtc: iso(), completedOnUtc: null, isScored: body.isScored !== false };
     getDb().todos.push(todo); save();
@@ -259,13 +266,13 @@ const routes = [
   }],
   ['put', /^\/todos\/([^/]+)\/due-date$/, ({ config, match, body }) => {
     const t = owned(currentUser(config), match[1]);
-    required(body.dueOnUtc, 'DueOnUtc', 'Due date is required.');
+    required(body.dueOnUtc, 'dueOnUtc', 'Due date is required.');
     t.dueOnUtc = body.dueOnUtc; save();
     return none();
   }],
   ['put', /^\/todos\/([^/]+)$/, ({ config, match, body }) => {
     const t = owned(currentUser(config), match[1]);
-    if (body.title != null) { required(body.title.trim(), 'Title', 'Title is required.'); t.title = body.title.trim(); }
+    if (body.title != null) { required(body.title.trim(), 'title', 'Title is required.'); t.title = body.title.trim(); }
     if (body.description != null) t.description = body.description;
     if (body.priority != null) t.priority = PRIORITIES[body.priority] ?? t.priority;
     save();

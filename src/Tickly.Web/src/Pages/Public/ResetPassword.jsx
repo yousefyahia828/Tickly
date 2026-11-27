@@ -2,27 +2,31 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { authApi } from '../../api';
+import FormField from '../../Components/Form/FormField';
+import { controlProps } from '../../Components/Form/controlProps';
 import PasswordStrength from '../../Components/PasswordStrength';
-import { errorMessage } from '../../api/client';
+import useFormErrors from '../../hooks/useFormErrors';
 import PublicShell from './PublicShell';
+
+const KNOWN_FIELDS = ['password', 'confirmPassword'];
 
 export default function ResetPassword() {
   const { userId, tokenId } = useParams();
   const navigate = useNavigate();
   const [form, setForm] = useState({ password: '', confirmPassword: '' });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const { message: error, fields, apply, clear, clearField } = useFormErrors();
   const [done, setDone] = useState(false);
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set = (k) => (e) => { setForm((f) => ({ ...f, [k]: e.target.value })); clearField(k); };
 
   const submit = async (e) => {
     e.preventDefault();
-    setBusy(true); setError('');
+    setBusy(true); clear();
     try { await authApi.resetPassword(userId, tokenId, form); toast.success('Password changed'); setDone(true); }
     catch (err) {
       // 409 means the token can no longer be used: send the person to the invalid-link page.
       if (err?.response?.status === 409) { navigate('/invalid-link?type=password-reset', { replace: true }); return; }
-      setError(errorMessage(err)); setBusy(false);
+      apply(err, { knownFields: KNOWN_FIELDS }); setBusy(false);
     }
   };
 
@@ -36,10 +40,14 @@ export default function ResetPassword() {
   }
   return (
     <PublicShell title="Choose a new password">
-      <form className="stack" onSubmit={submit}>
-        <label className="field"><span>New password</span><input required type="password" autoComplete="new-password" value={form.password} onChange={set('password')} /></label>
+      <form className="stack" onSubmit={submit} noValidate>
+        <FormField id="password" label="New password" error={fields.password}>
+          <input {...controlProps('password', fields.password)} type="password" autoComplete="new-password" value={form.password} onChange={set('password')} />
+        </FormField>
         <PasswordStrength value={form.password} />
-        <label className="field"><span>Confirm password</span><input required type="password" autoComplete="new-password" value={form.confirmPassword} onChange={set('confirmPassword')} /></label>
+        <FormField id="confirmPassword" label="Confirm password" error={fields.confirmPassword}>
+          <input {...controlProps('confirmPassword', fields.confirmPassword)} type="password" autoComplete="new-password" value={form.confirmPassword} onChange={set('confirmPassword')} />
+        </FormField>
         {error && <p className="form-error" role="alert">{error}</p>}
         <button type="submit" className="btn primary" disabled={busy}>Reset password</button>
       </form>

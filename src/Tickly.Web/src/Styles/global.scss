@@ -601,6 +601,19 @@ body[data-on="false"] .bulb-filament {
   margin-bottom: 1.25rem;
 }
 
+/* Server-side field errors (auth card) */
+.form-group .field-error {
+  margin: 0.4rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: #ffb4b4;
+  user-select: text;
+}
+
+.form-group.has-error .input-wrapper {
+  border-color: rgba(255, 90, 90, 0.6);
+}
+
 .form-group label {
   display: block;
   font-size: 0.8rem;

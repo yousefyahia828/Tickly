@@ -152,7 +152,10 @@ body { user-select: auto; }
 
 /* ---------- fields ---------- */
 .field { display: flex; flex-direction: column; gap: 6px; flex: 1; }
-.field span { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+.field span, .field > label { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+.field-error { margin: 0; font-size: 0.78rem; line-height: 1.35; color: #ffb4b4; user-select: text; }
+.field.has-error input, .field.has-error textarea, .field.has-error select { border-color: rgba(255, 90, 90, 0.6); }
+.field.has-error input:focus, .field.has-error textarea:focus, .field.has-error select:focus { box-shadow: 0 0 0 3px rgba(255, 90, 90, 0.18); }
 .field-row { display: flex; gap: 12px; }
 .field input, .field select, .field textarea, .filters input, .filters select {
   font: inherit; font-size: 0.92rem; color: var(--text-primary); background: var(--input-bg); border: 1px solid var(--input-border);
@@ -325,19 +328,19 @@ select option { background: #161920; }
 .Toastify__toast-container--top-right { top: calc(var(--topbar-h, 64px) + 12px); }
 /* On desktop the toast hugs its text, so the close button sits right next to the message. */
 @media (min-width: 481px) {
-  .Toastify__toast-container--top-right { width: auto; max-width: 380px; display: flex; flex-direction: column; align-items: flex-end; }
-  .Toastify__toast { width: fit-content; min-width: 220px; max-width: 100%; }
+  .Toastify__toast-container--top-right { width: auto; max-width: 420px; display: flex; flex-direction: column; align-items: flex-end; }
+  .Toastify__toast { width: fit-content; min-width: 300px; max-width: 100%; }
 }
 /* Toast card: dark glass, a colored edge + icon per type, close button centered next to the text. */
-.Toastify__toast { --tone: var(--lamp-accent); position: relative; min-height: 0; margin-bottom: 10px; padding: 12px 8px 12px 14px; align-items: center; gap: 6px; overflow: hidden; font-family: inherit; font-size: 0.92rem; font-weight: 600; letter-spacing: -0.005em; -webkit-font-smoothing: antialiased; color: var(--text-primary); background: rgba(20, 23, 29, 0.94); border: 1px solid var(--card-border); border-radius: 16px; backdrop-filter: blur(14px); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); }
+.Toastify__toast { --tone: var(--lamp-accent); position: relative; min-height: 0; margin-bottom: 10px; padding: 14px 12px 14px 16px; align-items: flex-start; gap: 12px; overflow: hidden; font-family: inherit; font-size: 0.92rem; font-weight: 600; letter-spacing: -0.005em; -webkit-font-smoothing: antialiased; color: var(--text-primary); background: rgba(20, 23, 29, 0.94); border: 1px solid var(--card-border); border-radius: 16px; backdrop-filter: blur(14px); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); }
 .Toastify__toast--success { --tone: #6fdc9b; }
 .Toastify__toast--warning { --tone: #ffc266; }
 .Toastify__toast--error { --tone: #ff7a7a; }
-.Toastify__toast-body { flex: 1; min-width: 0; margin: 0; padding: 0; align-items: center; gap: 10px; line-height: 1.4; }
-.Toastify__toast-body > div:last-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.Toastify__toast-icon { width: 22px; height: 22px; margin: 0; color: var(--tone); }
+.Toastify__toast-body { flex: 1; min-width: 0; margin: 0; padding: 0; align-items: flex-start; gap: 12px; line-height: 1.45; }
+.Toastify__toast-body > div:last-child { flex: 1; min-width: 0; padding-top: 1px; overflow-wrap: anywhere; word-break: break-word; }
+.Toastify__toast-icon { flex: none; width: 22px; height: 22px; margin: 0; color: var(--tone); }
 .Toastify__toast-icon svg { fill: var(--tone); }
-.Toastify__close-button { flex: none; align-self: center; display: grid; place-items: center; width: 24px; height: 24px; margin: 2px 0 0 0; padding: 0; border-radius: 8px; color: var(--text-muted); opacity: 0.7; transition: background 0.15s, opacity 0.15s; }
+.Toastify__close-button { flex: none; align-self: flex-start; display: grid; place-items: center; width: 24px; height: 24px; margin: -1px 0 0 0; padding: 0; border-radius: 8px; color: var(--text-muted); opacity: 0.7; transition: background 0.15s, opacity 0.15s; }
 .Toastify__close-button:hover { opacity: 1; background: var(--input-bg); }
 .Toastify__close-button > svg { width: 13px; height: 13px; }
 .Toastify .Toastify__toast .Toastify__progress-bar { height: 3px; background: var(--tone) !important; opacity: 0.8; }

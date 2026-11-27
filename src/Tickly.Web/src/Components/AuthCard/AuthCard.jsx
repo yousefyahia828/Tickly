@@ -3,9 +3,10 @@ import { useSearchParams } from 'react-router-dom';
 import { gsap } from 'gsap';
 import { toast } from 'react-toastify';
 import { authApi } from '../../api';
-import { MOCK, errorMessage } from '../../api/client';
+import { MOCK } from '../../api/client';
 import { DEMO } from '../../api/mock';
 import { useAuth } from '../../context/AuthContext';
+import useFormErrors from '../../hooks/useFormErrors';
 import Icon from '../Icon';
 import PasswordStrength from '../PasswordStrength';
 
@@ -17,14 +18,23 @@ const COPY = {
 const BUTTON = { signin: 'Sign in', register: 'Create account', forgot: 'Send reset link' };
 const EMPTY = { firstName: '', lastName: '', email: '', password: '' };
 
-function Field({ id, label, icon, right, ...input }) {
+// Inputs each view really has. Users.EmailNotUnique is a conflict (no field from the API), so it is pinned to the email input.
+const KNOWN_FIELDS = {
+  signin: ['email', 'password'],
+  register: ['firstName', 'lastName', 'email', 'password'],
+  forgot: ['email'],
+};
+const CODE_FIELDS = { 'Users.EmailNotUnique': 'email' };
+
+function Field({ id, label, icon, right, error, ...input }) {
   return (
-    <div className="form-group">
+    <div className={`form-group ${error ? 'has-error' : ''}`.trim()}>
       {right ? <div className="label-row"><label htmlFor={id}>{label}</label>{right}</div> : <label htmlFor={id}>{label}</label>}
       <div className="input-wrapper">
         <Icon name={icon} className="field-icon" />
-        <input id={id} required {...input} />
+        <input id={id} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} {...input} />
       </div>
+      {error && <p className="field-error" id={`${id}-error`} role="alert">{error}</p>}
     </div>
   );
 }
@@ -37,7 +47,7 @@ export default function AuthCard({ lampApi }) {
   const [form, setForm] = useState(EMPTY);
   const [showPass, setShowPass] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const { message: error, fields, apply, clear, clearField } = useFormErrors();
   const [notice, setNotice] = useState('');
   const first = useRef(true);
 
@@ -46,13 +56,13 @@ export default function AuthCard({ lampApi }) {
     gsap.fromTo('.card-title, .card-subtitle', { opacity: 0.6, y: -4 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' });
   }, [view]);
 
-  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
-  const go = (next) => { setView(next); setError(''); setNotice(''); };
+  const set = (key) => (e) => { setForm((f) => ({ ...f, [key]: e.target.value })); clearField(key); };
+  const go = (next) => { setView(next); clear(); setNotice(''); };
 
   const onSubmit = async (e) => {
     e.preventDefault();
     if (!lampApi.current?.isOn()) { lampApi.current?.pull(); return; }
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true); clear(); setNotice('');
     try {
       if (view === 'signin') {
         const me = await login(form.email, form.password);
@@ -66,7 +76,7 @@ export default function AuthCard({ lampApi }) {
         toast.info('If that email has an account, a reset link is on its way.');
       }
     } catch (err) {
-      setError(errorMessage(err));
+      apply(err, { knownFields: KNOWN_FIELDS[view], codeFields: CODE_FIELDS });
     } finally {
       setBusy(false);
     }
@@ -89,34 +99,36 @@ export default function AuthCard({ lampApi }) {
           </div>
         )}
 
-        <form className="auth-form" onSubmit={onSubmit} autoComplete="on">
+        <form className="auth-form" onSubmit={onSubmit} autoComplete="on" noValidate={view !== 'signin'}>
           {view === 'register' && (
             <div className="name-row">
               <Field id="firstName" label="First name" icon="user" type="text" autoComplete="given-name"
-                placeholder="First name" value={form.firstName} onChange={set('firstName')} />
+                placeholder="First name" value={form.firstName} onChange={set('firstName')} error={fields.firstName} />
               <Field id="lastName" label="Last name" icon="user" type="text" autoComplete="family-name"
-                placeholder="Last name" value={form.lastName} onChange={set('lastName')} />
+                placeholder="Last name" value={form.lastName} onChange={set('lastName')} error={fields.lastName} />
             </div>
           )}
 
-          <Field id="email" label="Email" icon="mail" type="email" autoComplete="email"
-            placeholder="you@example.com" value={form.email} onChange={set('email')} />
+          <Field id="email" label="Email" icon="mail" type="email" autoComplete="email" required={view === 'signin'}
+            placeholder="you@example.com" value={form.email} onChange={set('email')} error={fields.email} />
 
           {view !== 'forgot' && (
-            <div className="form-group">
+            <div className={`form-group ${fields.password ? 'has-error' : ''}`.trim()}>
               <div className="label-row">
                 <label htmlFor="password">Password</label>
                 {view === 'signin' && <button type="button" className="forgot-link link-btn" onClick={() => go('forgot')}>Forgot?</button>}
               </div>
               <div className="input-wrapper">
                 <Icon name="lock" className="field-icon" />
-                <input id="password" required type={showPass ? 'text' : 'password'} placeholder="Enter password"
+                <input id="password" required={view === 'signin'} type={showPass ? 'text' : 'password'} placeholder="Enter password"
+                  aria-invalid={fields.password ? true : undefined} aria-describedby={fields.password ? 'password-error' : undefined}
                   autoComplete={view === 'signin' ? 'current-password' : 'new-password'}
                   value={form.password} onChange={set('password')} />
                 <button type="button" className="eye-toggle" aria-label="Toggle password visibility" onClick={() => setShowPass((s) => !s)}>
                   <Icon name={showPass ? 'eyeOff' : 'eye'} className="eye-icon" />
                 </button>
               </div>
+              {fields.password && <p className="field-error" id="password-error" role="alert">{fields.password}</p>}
             </div>
           )}
 
