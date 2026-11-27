@@ -1,29 +1,44 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { notificationsApi, progressApi } from '../api';
 
 const AppDataContext = createContext(null);
 export const useAppData = () => useContext(AppDataContext);
 
-// Shared live numbers (progress + unread count) shown in the header and refreshed after changes.
+// Shared live numbers (progress, unread count) plus two helpers for real-time updates:
+// - version: bumps when the server pushes something, pages reload their data on change
+// - subscribeNotifications: lets the notifications page receive pushed items
 export function AppDataProvider({ children }) {
   const [progress, setProgress] = useState(null);
   const [unread, setUnread] = useState(0);
+  const [version, setVersion] = useState(0);
+  const listeners = useRef(new Set());
 
   const refreshProgress = useCallback(
     () => progressApi.get().then(setProgress).catch(() => {}), []);
   const refreshUnread = useCallback(
     () => notificationsApi.unreadCount().then((r) => setUnread(r.unreadNotificationsCount)).catch(() => {}), []);
+  const bump = useCallback(() => setVersion((v) => v + 1), []);
+
+  const subscribeNotifications = useCallback((fn) => {
+    listeners.current.add(fn);
+    return () => listeners.current.delete(fn);
+  }, []);
+  const addNotification = useCallback((n) => {
+    setUnread((u) => u + 1);
+    listeners.current.forEach((fn) => fn(n));
+  }, []);
 
   useEffect(() => {
     refreshProgress();
     refreshUnread();
-    const timer = window.setInterval(refreshUnread, 60000);
+    // Safety net only: live updates come from SignalR.
+    const timer = window.setInterval(refreshUnread, 120000);
     return () => window.clearInterval(timer);
   }, [refreshProgress, refreshUnread]);
 
   const value = useMemo(
-    () => ({ progress, unread, refreshProgress, refreshUnread }),
-    [progress, unread, refreshProgress, refreshUnread],
+    () => ({ progress, unread, version, bump, refreshProgress, refreshUnread, subscribeNotifications, addNotification }),
+    [progress, unread, version, bump, refreshProgress, refreshUnread, subscribeNotifications, addNotification],
   );
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>;
 }

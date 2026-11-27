@@ -1,3 +1,4 @@
+import { ToastContainer } from 'react-toastify';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { GuestRoute, ProtectedRoute } from './Components/Layout/Guards';
@@ -33,6 +34,7 @@ function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>
+      <ToastContainer position="top-right" theme="dark" limit={4} newestOnTop closeOnClick pauseOnHover autoClose={4500} />
     </BrowserRouter>
   );
 }
