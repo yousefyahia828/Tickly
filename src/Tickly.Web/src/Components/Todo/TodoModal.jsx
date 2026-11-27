@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { toast } from 'react-toastify';
 import { PRIORITIES, priorityToInt, todosApi } from '../../api';
 import { errorMessage } from '../../api/client';
 import { fromLocalInput, toLocalInput } from '../../utils';
@@ -29,6 +30,7 @@ export default function TodoModal({ todo, onClose, onSaved }) {
       const base = { title: form.title.trim(), description: form.description.trim(), priority: priorityToInt(form.priority) };
       if (editing) await todosApi.update(todo.id, base);
       else await todosApi.create({ ...base, dueOnUtc: fromLocalInput(form.due), isScored: form.isScored });
+      toast.success(editing ? 'Todo updated' : 'Todo created');
       onSaved();
     } catch (err) {
       setError(errorMessage(err));

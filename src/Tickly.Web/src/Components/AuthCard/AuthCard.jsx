@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { gsap } from 'gsap';
+import { toast } from 'react-toastify';
 import { authApi } from '../../api';
 import { errorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import Icon from '../Icon';
+import PasswordStrength from '../PasswordStrength';
 
 const COPY = {
   signin: ['Welcome back', 'Sign in to see your todos'],
@@ -51,11 +53,16 @@ export default function AuthCard({ lampApi }) {
     if (!lampApi.current?.isOn()) { lampApi.current?.pull(); return; }
     setBusy(true); setError(''); setNotice('');
     try {
-      if (view === 'signin') await login(form.email, form.password);
-      else if (view === 'register') await register(form);
-      else {
+      if (view === 'signin') {
+        const me = await login(form.email, form.password);
+        toast.success(`Welcome back, ${me.firstName}`);
+      } else if (view === 'register') {
+        const me = await register(form);
+        toast.success(`Welcome, ${me.firstName}! Check your email to verify your account.`);
+      } else {
         await authApi.forgotPassword(form.email);
         setNotice('If that email has an account, a reset link is on its way.');
+        toast.info('If that email has an account, a reset link is on its way.');
       }
     } catch (err) {
       setError(errorMessage(err));
@@ -111,6 +118,8 @@ export default function AuthCard({ lampApi }) {
               </div>
             </div>
           )}
+
+          {view === 'register' && <PasswordStrength value={form.password} />}
 
           {error && <p className="form-error" role="alert">{error}</p>}
           {notice && <p className="form-notice" role="status">{notice}</p>}

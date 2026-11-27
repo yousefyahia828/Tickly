@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import { authApi } from '../../api';
 import { errorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
@@ -22,7 +23,7 @@ function ResendVerification() {
   const [state, setState] = useState({ busy: false, sent: false, error: '' });
   const send = async () => {
     setState({ busy: true, sent: false, error: '' });
-    try { await authApi.requestEmailVerification(); setState({ busy: false, sent: true, error: '' }); }
+    try { await authApi.requestEmailVerification(); toast.success('Verification email sent'); setState({ busy: false, sent: true, error: '' }); }
     catch (e) { setState({ busy: false, sent: false, error: errorMessage(e) }); }
   };
   return (

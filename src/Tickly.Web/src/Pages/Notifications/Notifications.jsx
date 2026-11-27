@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import { notificationsApi } from '../../api';
 import { errorMessage } from '../../api/client';
+import { notify } from '../../notify';
 import { useAppData } from '../../context/AppDataContext';
 import Icon from '../../Components/Icon';
 import { dueText, readNotificationBody, timeAgo } from '../../utils';
@@ -50,7 +52,7 @@ function Tile({ n, onRead }) {
 }
 
 export default function Notifications() {
-  const { unread, refreshUnread } = useAppData();
+  const { unread, refreshUnread, subscribeNotifications, version } = useAppData();
   const [items, setItems] = useState([]);
   const [cursor, setCursor] = useState(null);
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -67,21 +69,27 @@ export default function Notifications() {
     } catch (e) { setError(errorMessage(e)); }
     finally { setLoading(false); }
   }, [unreadOnly]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, version]);
+
+  // New notifications pushed over SignalR appear at the top without a reload.
+  useEffect(() => subscribeNotifications((n) => {
+    setItems((prev) => (prev.some((x) => x.id === n.id) ? prev : [n, ...prev]));
+  }), [subscribeNotifications]);
 
   const markRead = async (n) => {
     try {
       await notificationsApi.read(n.id);
       setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, isRead: true } : x)));
       refreshUnread();
-    } catch (e) { setError(errorMessage(e)); }
+    } catch (e) { notify.error(e); }
   };
   const markAll = async () => {
     try {
       await notificationsApi.readAll();
       setItems((prev) => prev.map((x) => ({ ...x, isRead: true })));
       refreshUnread();
-    } catch (e) { setError(errorMessage(e)); }
+      toast.success('All notifications marked as read');
+    } catch (e) { notify.error(e); }
   };
 
   return (

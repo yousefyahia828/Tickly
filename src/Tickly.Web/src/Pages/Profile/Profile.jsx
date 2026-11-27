@@ -1,26 +1,24 @@
 import { useState } from 'react';
+import { toast } from 'react-toastify';
 import { authApi, usersApi } from '../../api';
 import { errorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import Icon from '../../Components/Icon';
+import PasswordStrength from '../../Components/PasswordStrength';
 
-// Small reusable form block: runs `action`, shows the error or a success note.
+// Runs an action, toasts the success text and keeps the error inline next to the form.
 function useAction() {
-  const [state, setState] = useState({ busy: false, error: '', ok: '' });
+  const [state, setState] = useState({ busy: false, error: '' });
   const run = async (action, okText) => {
-    setState({ busy: true, error: '', ok: '' });
-    try { await action(); setState({ busy: false, error: '', ok: okText }); return true; }
-    catch (e) { setState({ busy: false, error: errorMessage(e), ok: '' }); return false; }
+    setState({ busy: true, error: '' });
+    try { await action(); toast.success(okText); setState({ busy: false, error: '' }); return true; }
+    catch (e) { setState({ busy: false, error: errorMessage(e) }); return false; }
   };
   return [state, run];
 }
 
 function Feedback({ state }) {
-  return (
-    <>
-      {state.error && <p className="form-error" role="alert">{state.error}</p>}
-      {state.ok && <p className="form-notice" role="status">{state.ok}</p>}
-    </>
-  );
+  return state.error ? <p className="form-error" role="alert">{state.error}</p> : null;
 }
 
 function NameForm({ user, refreshUser }) {
@@ -61,6 +59,7 @@ function PasswordForm() {
         <label className="field"><span>New password</span><input required type="password" autoComplete="new-password" value={form.newPassword} onChange={set('newPassword')} /></label>
         <label className="field"><span>Confirm new password</span><input required type="password" autoComplete="new-password" value={form.confirmNewPassword} onChange={set('confirmNewPassword')} /></label>
       </div>
+      <PasswordStrength value={form.newPassword} />
       <Feedback state={state} />
       <div><button type="submit" className="btn primary" disabled={state.busy}>Change password</button></div>
     </form>
@@ -114,7 +113,7 @@ export default function Profile() {
     <>
       <div className="page-head">
         <h1>{user.fullName}</h1>
-        <button type="button" className="btn ghost" onClick={logout}>Sign out</button>
+        <button type="button" className="btn ghost" onClick={logout}><Icon name="logout" /> Sign out</button>
       </div>
       <div className="sections">
         <NameForm user={user} refreshUser={refreshUser} />

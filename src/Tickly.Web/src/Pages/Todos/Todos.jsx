@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import { todosApi } from '../../api';
 import { errorMessage } from '../../api/client';
+import { notify } from '../../notify';
 import { useAppData } from '../../context/AppDataContext';
 import Icon from '../../Components/Icon';
 import Modal from '../../Components/Modal';
@@ -15,7 +17,7 @@ const PAGE_SIZE = 10;
 
 export default function Todos() {
   const [sp, setSp] = useSearchParams();
-  const { refreshProgress, refreshUnread } = useAppData();
+  const { refreshProgress, refreshUnread, version } = useAppData();
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -50,11 +52,13 @@ export default function Todos() {
     }).then((r) => { setResult(r); setError(''); })
       .catch((e) => setError(errorMessage(e)))
       .finally(() => setLoading(false));
-  }, [query]);
+  }, [query, version]);
   useEffect(load, [load]);
 
   const refresh = () => { setModal(null); load(); refreshProgress(); refreshUnread(); };
-  const act = (fn) => async (todo) => { try { await fn(todo); refresh(); } catch (e) { setError(errorMessage(e)); } };
+  const act = (fn, okMessage) => async (todo) => {
+    try { await fn(todo); toast.success(okMessage); refresh(); } catch (e) { notify.error(e); }
+  };
   const page = result?.page ?? 1;
 
   return (
@@ -88,7 +92,7 @@ export default function Todos() {
           <ul className={`todo-list ${loading ? 'is-loading' : ''}`}>
             {result.items.map((t) => (
               <TodoRow key={t.id} todo={t}
-                onComplete={act((todo) => todosApi.complete(todo.id))}
+                onComplete={act((todo) => todosApi.complete(todo.id), 'Todo completed')}
                 onReopen={(todo) => setModal({ type: 'reopen', todo })}
                 onEdit={(todo) => setModal({ type: 'edit', todo })}
                 onReschedule={(todo) => setModal({ type: 'reschedule', todo })}
@@ -111,18 +115,18 @@ export default function Todos() {
       {(modal?.type === 'create' || modal?.type === 'edit') && <TodoModal todo={modal.todo} onClose={() => setModal(null)} onSaved={refresh} />}
       {modal?.type === 'reschedule' && (
         <DateDialog title="Change due date" confirmLabel="Save date" initial={modal.todo.dueOnUtc} onClose={() => setModal(null)}
-          onConfirm={async (iso) => { await todosApi.reschedule(modal.todo.id, iso); refresh(); }} />
+          onConfirm={async (iso) => { await todosApi.reschedule(modal.todo.id, iso); toast.success('Due date updated'); refresh(); }} />
       )}
       {modal?.type === 'reopen' && (
         <DateDialog title="Reopen todo" confirmLabel="Reopen" optional onClose={() => setModal(null)}
-          onConfirm={async (iso) => { await todosApi.reopen(modal.todo.id, iso); refresh(); }} />
+          onConfirm={async (iso) => { await todosApi.reopen(modal.todo.id, iso); toast.success('Todo reopened'); refresh(); }} />
       )}
       {modal?.type === 'delete' && (
         <Modal title="Delete todo" onClose={() => setModal(null)} narrow>
           <p className="muted">“{modal.todo.title}” will be permanently deleted.</p>
           <div className="modal-actions">
             <button type="button" className="btn ghost" onClick={() => setModal(null)}>Keep it</button>
-            <button type="button" className="btn danger" onClick={act((t) => todosApi.remove(t.id)).bind(null, modal.todo)}>Delete todo</button>
+            <button type="button" className="btn danger" onClick={act((t) => todosApi.remove(t.id), 'Todo deleted').bind(null, modal.todo)}>Delete todo</button>
           </div>
         </Modal>
       )}
