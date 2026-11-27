@@ -1,4 +1,5 @@
 ﻿using Tickly.Api.Users.Features.Auth;
+using Tickly.Api.Users.Features.Info;
 
 namespace Tickly.Api.Users.Features;
 
@@ -10,5 +11,17 @@ internal static class Mappings
         Guid tokenId)
     {
         return new(userId, tokenId, request.Password, request.ConfirmPassword);
+    }
+
+    public static ChangePassword.Command ToCommand(
+        this ChangePassword.Request request,
+        Guid userId)
+    {
+        return new(
+            userId,
+            request.CurrentPassword,
+            request.NewPassword,
+            request.ConfirmNewPassword,
+            request.RevokeOtherSessions);
     }
 }

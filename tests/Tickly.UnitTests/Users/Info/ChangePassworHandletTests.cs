@@ -1,7 +1,10 @@
-﻿using Tickly.Api.Authentication;
+﻿using Microsoft.Extensions.Options;
+using Tickly.Api.Authentication;
+using Tickly.Api.Common;
 using Tickly.Api.Database;
 using Tickly.Api.Users;
 using Tickly.Api.Users.Features.Info;
+using Tickly.Api.Settings;
 
 namespace Tickly.UnitTests.Users.Info;
 
@@ -19,12 +22,14 @@ public sealed class ChangePasswordHandlerTests : BaseHandlerTest
         var userId = Guid.NewGuid();
         using var context = CreateDbContext();
         var passwordHasher = Substitute.For<IPasswordHasher>();
-
-        var command = new ChangePassword.Command(userId, CurrentPassword, NewPassword, NewPassword);
-        var handler = new ChangePassword.Handler(context, passwordHasher);
+        var handler = new ChangePassword.Handler(
+            context, passwordHasher,
+            Substitute.For<ITokenProvider>(),
+            Substitute.For<IDateTimeProvider>(),
+            Substitute.For<IOptions<RefreshTokenSettings>>());
 
         // Act
-        var result = await handler.Handle(command, CancellationToken.None);
+        var result = await handler.Handle(new ChangePassword.Command(userId, CurrentPassword, NewPassword, NewPassword), CancellationToken.None);
 
         // Assert
         result.IsFailure.ShouldBeTrue();
@@ -43,12 +48,14 @@ public sealed class ChangePasswordHandlerTests : BaseHandlerTest
 
         var passwordHasher = Substitute.For<IPasswordHasher>();
         passwordHasher.Verify(CurrentPassword, CurrentHash).Returns(false);
-
-        var command = new ChangePassword.Command(userId, CurrentPassword, NewPassword, NewPassword);
-        var handler = new ChangePassword.Handler(context, passwordHasher);
+        var handler = new ChangePassword.Handler(
+            context, passwordHasher,
+            Substitute.For<ITokenProvider>(),
+            Substitute.For<IDateTimeProvider>(),
+            Substitute.For<IOptions<RefreshTokenSettings>>());
 
         // Act
-        var result = await handler.Handle(command, CancellationToken.None);
+        var result = await handler.Handle(new ChangePassword.Command(userId, CurrentPassword, NewPassword, NewPassword), CancellationToken.None);
 
         // Assert
         result.IsFailure.ShouldBeTrue();
@@ -68,15 +75,17 @@ public sealed class ChangePasswordHandlerTests : BaseHandlerTest
         var userId = await SeedUserAsync(context, CurrentHash);
 
         var passwordHasher = Substitute.For<IPasswordHasher>();
-        // Current password is valid, and the "new" password also verifies against the same hash
         passwordHasher.Verify(CurrentPassword, CurrentHash).Returns(true);
         passwordHasher.Verify(CurrentPassword, CurrentHash).Returns(true);
-
-        var command = new ChangePassword.Command(userId, CurrentPassword, CurrentPassword, CurrentPassword);
-        var handler = new ChangePassword.Handler(context, passwordHasher);
+        var handler = new ChangePassword.Handler(
+            context, passwordHasher,
+            Substitute.For<ITokenProvider>(),
+            Substitute.For<IDateTimeProvider>(),
+            Substitute.For<IOptions<RefreshTokenSettings>>());
 
         // Act
-        var result = await handler.Handle(command, CancellationToken.None);
+        var result = await handler.Handle(
+            new ChangePassword.Command(userId, CurrentPassword, CurrentPassword, CurrentPassword), CancellationToken.None);
 
         // Assert
         result.IsFailure.ShouldBeTrue();
@@ -99,12 +108,14 @@ public sealed class ChangePasswordHandlerTests : BaseHandlerTest
         passwordHasher.Verify(CurrentPassword, CurrentHash).Returns(true);
         passwordHasher.Verify(NewPassword, CurrentHash).Returns(false);
         passwordHasher.Hash(NewPassword).Returns(NewHash);
-
-        var command = new ChangePassword.Command(userId, CurrentPassword, NewPassword, NewPassword);
-        var handler = new ChangePassword.Handler(context, passwordHasher);
+        var handler = new ChangePassword.Handler(
+            context, passwordHasher,
+            Substitute.For<ITokenProvider>(),
+            Substitute.For<IDateTimeProvider>(),
+            Substitute.For<IOptions<RefreshTokenSettings>>());
 
         // Act
-        var result = await handler.Handle(command, CancellationToken.None);
+        var result = await handler.Handle(new ChangePassword.Command(userId, CurrentPassword, NewPassword, NewPassword), CancellationToken.None);
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
