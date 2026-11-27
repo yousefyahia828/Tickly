@@ -1,86 +1,122 @@
 import { useState } from 'react';
 import { toast } from 'react-toastify';
-import { LOGOUT_OTHER_SESSIONS_FIELD, authApi, usersApi } from '../../api';
-import { errorMessage } from '../../api/client';
+import { REVOKE_OTHER_SESSIONS_FIELD, authApi, usersApi } from '../../api';
+import FormField from '../../Components/Form/FormField';
+import { controlProps } from '../../Components/Form/controlProps';
+import useFormErrors from '../../hooks/useFormErrors';
 import { useAuth } from '../../context/AuthContext';
 import Icon from '../../Components/Icon';
 import PasswordStrength from '../../Components/PasswordStrength';
 
-// Runs an action, toasts the success text and keeps the error inline next to the form.
-function useAction() {
-  const [state, setState] = useState({ busy: false, error: '' });
+// Runs an action, toasts the success text, and keeps the server's answer next to the form:
+// per-input messages in `fields`, everything else in `message`.
+function useAction(options) {
+  const [busy, setBusy] = useState(false);
+  const { message, fields, apply, clear, clearField } = useFormErrors();
   const run = async (action, okText) => {
-    setState({ busy: true, error: '' });
-    try { await action(); toast.success(okText); setState({ busy: false, error: '' }); return true; }
-    catch (e) { setState({ busy: false, error: errorMessage(e) }); return false; }
+    setBusy(true); clear();
+    try { await action(); toast.success(okText); return true; }
+    catch (e) { apply(e, options); return false; }
+    finally { setBusy(false); }
   };
-  return [state, run];
+  return { busy, message, fields, clearField, run };
 }
 
-function Feedback({ state }) {
-  return state.error ? <p className="form-error" role="alert">{state.error}</p> : null;
+function Feedback({ message }) {
+  return message ? <p className="form-error" role="alert">{message}</p> : null;
 }
+
+const NAME_ERRORS = { knownFields: ['firstName', 'lastName'] };
 
 function NameForm({ user, refreshUser }) {
   const [first, setFirst] = useState(user.firstName);
   const [last, setLast] = useState(user.lastName);
-  const [state, run] = useAction();
+  const { busy, message, fields, clearField, run } = useAction(NAME_ERRORS);
   const submit = (e) => {
     e.preventDefault();
     run(async () => { await usersApi.changeName({ firstName: first.trim(), lastName: last.trim() }); await refreshUser(); }, 'Name updated.');
   };
   return (
-    <form className="panel stack" onSubmit={submit}>
+    <form className="panel stack" onSubmit={submit} noValidate>
       <h2>Name</h2>
       <div className="field-row">
-        <label className="field"><span>First name</span><input required value={first} onChange={(e) => setFirst(e.target.value)} /></label>
-        <label className="field"><span>Last name</span><input required value={last} onChange={(e) => setLast(e.target.value)} /></label>
+        <FormField id="firstName" label="First name" error={fields.firstName}>
+          <input {...controlProps('firstName', fields.firstName)} value={first}
+            onChange={(e) => { setFirst(e.target.value); clearField('firstName'); }} />
+        </FormField>
+        <FormField id="lastName" label="Last name" error={fields.lastName}>
+          <input {...controlProps('lastName', fields.lastName)} value={last}
+            onChange={(e) => { setLast(e.target.value); clearField('lastName'); }} />
+        </FormField>
       </div>
-      <Feedback state={state} />
-      <div><button type="submit" className="btn primary" disabled={state.busy}>Save name</button></div>
+      <Feedback message={message} />
+      <div><button type="submit" className="btn primary" disabled={busy}>Save name</button></div>
     </form>
   );
 }
 
+// Users.InvalidPassword / Users.SamePassword are not validation errors, so the API sends no field: pin them to an input.
+const PASSWORD_ERRORS = {
+  knownFields: ['currentPassword', 'newPassword', 'confirmNewPassword'],
+  codeFields: { 'Users.InvalidPassword': 'currentPassword', 'Users.SamePassword': 'newPassword' },
+};
+
 function PasswordForm() {
-  const empty = { currentPassword: '', newPassword: '', confirmNewPassword: '', logoutOthers: false };
+  const empty = { currentPassword: '', newPassword: '', confirmNewPassword: '', revokeOthers: false };
   const [form, setForm] = useState(empty);
-  const [state, run] = useAction();
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+  const { busy, message, fields, clearField, run } = useAction(PASSWORD_ERRORS);
+  const set = (k) => (e) => {
+    setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+    clearField(k);
+  };
   const submit = async (e) => {
     e.preventDefault();
-    const { logoutOthers, ...fields } = form;
-    const body = logoutOthers ? { ...fields, [LOGOUT_OTHER_SESSIONS_FIELD]: true } : fields;
-    const message = logoutOthers ? 'Password changed. Other devices were signed out.' : 'Password changed.';
-    if (await run(() => usersApi.changePassword(body), message)) setForm(empty);
+    const { revokeOthers, ...passwords } = form;
+    const body = revokeOthers ? { ...passwords, [REVOKE_OTHER_SESSIONS_FIELD]: true } : passwords;
+    const okText = revokeOthers ? 'Password changed. Your other sessions were signed out.' : 'Password changed.';
+    if (await run(() => usersApi.changePassword(body), okText)) setForm(empty);
   };
   return (
-    <form className="panel stack" onSubmit={submit}>
+    <form className="panel stack" onSubmit={submit} noValidate>
       <h2>Password</h2>
-      <label className="field"><span>Current password</span><input required type="password" autoComplete="current-password" value={form.currentPassword} onChange={set('currentPassword')} /></label>
+      <FormField id="currentPassword" label="Current password" error={fields.currentPassword}>
+        <input {...controlProps('currentPassword', fields.currentPassword)} type="password" autoComplete="current-password"
+          value={form.currentPassword} onChange={set('currentPassword')} />
+      </FormField>
       <div className="field-row">
-        <label className="field"><span>New password</span><input required type="password" autoComplete="new-password" value={form.newPassword} onChange={set('newPassword')} /></label>
-        <label className="field"><span>Confirm new password</span><input required type="password" autoComplete="new-password" value={form.confirmNewPassword} onChange={set('confirmNewPassword')} /></label>
+        <FormField id="newPassword" label="New password" error={fields.newPassword}>
+          <input {...controlProps('newPassword', fields.newPassword)} type="password" autoComplete="new-password"
+            value={form.newPassword} onChange={set('newPassword')} />
+        </FormField>
+        <FormField id="confirmNewPassword" label="Confirm new password" error={fields.confirmNewPassword}>
+          <input {...controlProps('confirmNewPassword', fields.confirmNewPassword)} type="password" autoComplete="new-password"
+            value={form.confirmNewPassword} onChange={set('confirmNewPassword')} />
+        </FormField>
       </div>
       <PasswordStrength value={form.newPassword} />
       <label className="check-row option-card">
-        <input type="checkbox" checked={form.logoutOthers} onChange={set('logoutOthers')} />
-        <span><strong>Sign out of all other devices</strong><small>Keeps you signed in here and ends your other sessions.</small></span>
+        <input type="checkbox" checked={form.revokeOthers} onChange={set('revokeOthers')} />
+        <span><strong>Sign out of my other sessions</strong><small>You stay signed in here. Every other place you are signed in will need to sign in again.</small></span>
       </label>
-      <Feedback state={state} />
-      <div><button type="submit" className="btn primary" disabled={state.busy}>Change password</button></div>
+      <Feedback message={message} />
+      <div><button type="submit" className="btn primary" disabled={busy}>Change password</button></div>
     </form>
   );
 }
 
+const EMAIL_ERRORS = {
+  knownFields: ['newEmail'],
+  codeFields: { 'Users.EmailNotUnique': 'newEmail', 'Users.SameEmail': 'newEmail' },
+};
+
 function EmailSection({ user, refreshUser }) {
   const [newEmail, setNewEmail] = useState('');
-  const [state, run] = useAction();
-  const [verify, runVerify] = useAction();
+  const change = useAction(EMAIL_ERRORS);
+  const verify = useAction();
 
   const request = async (e) => {
     e.preventDefault();
-    if (await run(async () => { await usersApi.requestEmailChange(newEmail.trim()); await refreshUser(); }, 'Check the new address for a confirmation link.')) setNewEmail('');
+    if (await change.run(async () => { await usersApi.requestEmailChange(newEmail.trim()); await refreshUser(); }, 'Check the new address for a confirmation link.')) setNewEmail('');
   };
 
   return (
@@ -89,8 +125,8 @@ function EmailSection({ user, refreshUser }) {
       <p>{user.email} <span className={`chip ${user.emailVerified ? 'status-completed' : 'status-overdue'}`}>{user.emailVerified ? 'Verified' : 'Not verified'}</span></p>
       {!user.emailVerified && (
         <div>
-          <button type="button" className="btn small" disabled={verify.busy} onClick={() => runVerify(() => authApi.requestEmailVerification(), 'Verification email sent.')}>Send verification email</button>
-          <Feedback state={verify} />
+          <button type="button" className="btn small" disabled={verify.busy} onClick={() => verify.run(() => authApi.requestEmailVerification(), 'Verification email sent.')}>Send verification email</button>
+          <Feedback message={verify.message} />
         </div>
       )}
 
@@ -98,16 +134,19 @@ function EmailSection({ user, refreshUser }) {
         <div className="stack">
           <p className="muted">Waiting for you to confirm <strong>{user.pendingEmail}</strong>.</p>
           <div className="btn-row">
-            <button type="button" className="btn small" disabled={state.busy} onClick={() => run(() => usersApi.requestEmailChangeVerification(), 'Confirmation email sent again.')}>Resend confirmation</button>
-            <button type="button" className="btn small ghost" disabled={state.busy} onClick={() => run(async () => { await usersApi.cancelEmailChange(); await refreshUser(); }, 'Email change cancelled.')}>Cancel change</button>
+            <button type="button" className="btn small" disabled={change.busy} onClick={() => change.run(() => usersApi.requestEmailChangeVerification(), 'Confirmation email sent again.')}>Resend confirmation</button>
+            <button type="button" className="btn small ghost" disabled={change.busy} onClick={() => change.run(async () => { await usersApi.cancelEmailChange(); await refreshUser(); }, 'Email change cancelled.')}>Cancel change</button>
           </div>
-          <Feedback state={state} />
+          <Feedback message={change.message} />
         </div>
       ) : (
-        <form className="stack" onSubmit={request}>
-          <label className="field"><span>New email</span><input required type="email" autoComplete="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} /></label>
-          <Feedback state={state} />
-          <div><button type="submit" className="btn primary" disabled={state.busy}>Change email</button></div>
+        <form className="stack" onSubmit={request} noValidate>
+          <FormField id="newEmail" label="New email" error={change.fields.newEmail}>
+            <input {...controlProps('newEmail', change.fields.newEmail)} type="email" autoComplete="email" value={newEmail}
+              onChange={(e) => { setNewEmail(e.target.value); change.clearField('newEmail'); }} />
+          </FormField>
+          <Feedback message={change.message} />
+          <div><button type="submit" className="btn primary" disabled={change.busy}>Change email</button></div>
         </form>
       )}
     </section>
