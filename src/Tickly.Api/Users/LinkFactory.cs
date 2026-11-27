@@ -33,7 +33,7 @@ internal sealed class LinkFactory(
 
     public string CreatePasswordResetLink(Guid userId, Guid tokenId)
     {
-        return ConstructLink($"reset-password/{userId}/{tokenId}");
+        return _appSettings.FrontendUrl.TrimEnd('/') + $"/reset-password/{userId}/{tokenId}";
     }
 
     private string ConstructLink(string path)
