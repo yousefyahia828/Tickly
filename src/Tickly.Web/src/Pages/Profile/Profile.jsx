@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'react-toastify';
-import { authApi, usersApi } from '../../api';
+import { LOGOUT_OTHER_SESSIONS_FIELD, authApi, usersApi } from '../../api';
 import { errorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import Icon from '../../Components/Icon';
@@ -43,13 +43,16 @@ function NameForm({ user, refreshUser }) {
 }
 
 function PasswordForm() {
-  const empty = { currentPassword: '', newPassword: '', confirmNewPassword: '' };
+  const empty = { currentPassword: '', newPassword: '', confirmNewPassword: '', logoutOthers: false };
   const [form, setForm] = useState(empty);
   const [state, run] = useAction();
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
   const submit = async (e) => {
     e.preventDefault();
-    if (await run(() => usersApi.changePassword(form), 'Password changed.')) setForm(empty);
+    const { logoutOthers, ...fields } = form;
+    const body = logoutOthers ? { ...fields, [LOGOUT_OTHER_SESSIONS_FIELD]: true } : fields;
+    const message = logoutOthers ? 'Password changed. Other devices were signed out.' : 'Password changed.';
+    if (await run(() => usersApi.changePassword(body), message)) setForm(empty);
   };
   return (
     <form className="panel stack" onSubmit={submit}>
@@ -60,6 +63,10 @@ function PasswordForm() {
         <label className="field"><span>Confirm new password</span><input required type="password" autoComplete="new-password" value={form.confirmNewPassword} onChange={set('confirmNewPassword')} /></label>
       </div>
       <PasswordStrength value={form.newPassword} />
+      <label className="check-row option-card">
+        <input type="checkbox" checked={form.logoutOthers} onChange={set('logoutOthers')} />
+        <span><strong>Sign out of all other devices</strong><small>Keeps you signed in here and ends your other sessions.</small></span>
+      </label>
       <Feedback state={state} />
       <div><button type="submit" className="btn primary" disabled={state.busy}>Change password</button></div>
     </form>
