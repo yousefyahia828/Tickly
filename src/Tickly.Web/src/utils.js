@@ -65,3 +65,18 @@ export const dueText = (s) => {
   const diff = new Date(asUtc(s)).getTime() - Date.now();
   return diff >= 0 ? `Due in ${spell(diff)}` : `Overdue by ${spell(diff)}`;
 };
+
+// Password strength in four 25% steps. Each kind of character adds a step (min 25% once
+// something is typed); a password shorter than 8 characters is capped at 50%.
+export function passwordStrength(pw) {
+  const checks = [
+    { key: 'len', label: '8+ characters', ok: pw.length >= 8 },
+    { key: 'lower', label: 'lowercase', ok: /[a-z]/.test(pw) },
+    { key: 'upper', label: 'UPPERCASE', ok: /[A-Z]/.test(pw) },
+    { key: 'num', label: 'number', ok: /\d/.test(pw) },
+    { key: 'sym', label: 'symbol', ok: /[^A-Za-z0-9]/.test(pw) },
+  ];
+  let steps = Math.max(1, checks.slice(1).filter((c) => c.ok).length);
+  if (!checks[0].ok) steps = Math.min(steps, 2);
+  return { steps, percent: steps * 25, label: ['', 'Weak', 'Fair', 'Good', 'Strong'][steps], checks };
+}
