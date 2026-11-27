@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using Tickly.Api.Notifications;
+using Tickly.Api.Realtime;
 using Tickly.Api.Todos;
 
 namespace Tickly.Api.Scoring;
@@ -17,6 +18,7 @@ internal sealed class ScoreService(
     {
         await using var scope = serviceScopeFactory.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var progressNotifier = scope.ServiceProvider.GetRequiredService<IProgressNotifier>();
         var now = scope.ServiceProvider.GetRequiredService<IDateTimeProvider>().UtcNow;
 
         var todo = await dbContext.TodoItems
@@ -33,7 +35,7 @@ internal sealed class ScoreService(
         if (completedOn > todo.DueOnUtc)
         {
             await RecordAsync(
-                dbContext, todo, ScoreEventTypes.TodoOverdue,
+                dbContext, progressNotifier, todo, ScoreEventTypes.TodoOverdue,
                 ScoreCalculator.OverduePenalty(todo, _settings),
                 "Became overdue", now, cancellationToken);
         }
@@ -44,7 +46,8 @@ internal sealed class ScoreService(
             : "Completed before the due date";
 
         await RecordAsync(
-            dbContext, todo, ScoreEventTypes.TodoCompleted, points, description, now, cancellationToken);
+            dbContext, progressNotifier, todo, ScoreEventTypes.TodoCompleted,
+            points, description, now, cancellationToken);
     }
 
     public async Task ApplyOverduePenaltyAsync(
@@ -53,6 +56,7 @@ internal sealed class ScoreService(
     {
         await using var scope = serviceScopeFactory.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var progressNotifier = scope.ServiceProvider.GetRequiredService<IProgressNotifier>();
         var now = scope.ServiceProvider.GetRequiredService<IDateTimeProvider>().UtcNow;
 
         var todo = await dbContext.TodoItems
@@ -65,13 +69,14 @@ internal sealed class ScoreService(
         }
 
         await RecordAsync(
-            dbContext, todo, ScoreEventTypes.TodoOverdue,
+            dbContext, progressNotifier, todo, ScoreEventTypes.TodoOverdue,
             ScoreCalculator.OverduePenalty(todo, _settings),
             "Became overdue", now, cancellationToken);
     }
 
     private async Task RecordAsync(
         ApplicationDbContext dbContext,
+        IProgressNotifier progressNotifier,
         TodoItem todo,
         string type,
         int points,
@@ -101,7 +106,16 @@ internal sealed class ScoreService(
             return;
         }
 
-        // 3) The row lock taken by this UPDATE serializes concurrent changes for the same user
+        // 3) Lock the row first and read the points before the change, so the pushed
+        //    difference is the real delta (the GREATEST(..., 0) clamp can absorb part of a penalty).
+        //    The lock also serializes concurrent changes for the same user.
+        var previousPoints = await dbContext.Database
+            .SqlQuery<int>($"""
+                SELECT points AS "Value" FROM scoring.user_progress
+                WHERE user_id = {todo.UserId} FOR UPDATE
+                """)
+            .SingleAsync(cancellationToken);
+
         await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE scoring.user_progress
             SET points = GREATEST(points + {points}, 0), updated_on_utc = {now}
@@ -126,6 +140,14 @@ internal sealed class ScoreService(
 
         await transaction.CommitAsync(cancellationToken);
 
+        var difference = progress.Points - previousPoints;
+
+        if (difference != 0 || newLevel > progress.Level)
+        {
+            await progressNotifier.ProgressChangedAsync(
+                todo.UserId, progress.Points, newLevel, difference, cancellationToken);
+        }
+
         if (newLevel > progress.Level)
         {
             var maxActive = ScoreCalculator.MaxActiveTodosFor(newLevel, _settings.Levels);
@@ -133,7 +155,7 @@ internal sealed class ScoreService(
             await notificationService.CreateAsync(
                 new CreateNotificationRequest(
                     todo.UserId,
-                    "progress.levelup",
+                    ProgressNotificationEvents.LevelUp,
                     $"You reached level {newLevel}",
                     $"You can now have up to {maxActive} active todos.",
                     "progress",

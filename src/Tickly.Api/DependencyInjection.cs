@@ -82,6 +82,7 @@ public static class DependencyInjection
             services.AddSingleton<INotificationService, NotificationService>();
             services.AddSingleton<IScoreService, ScoreService>();
             services.AddScoped<ITodoModificationGuard, TodoModificationGuard>();
+            services.AddScoped<IProgressNotifier, SignalRProgressNotifier>();
 
             return services;
         }
