@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { AppDataProvider, useAppData } from '../../context/AppDataContext';
+import Realtime from '../Realtime';
 import Icon from '../Icon';
 
 function Header() {
@@ -27,6 +28,7 @@ export default function AppLayout() {
   useEffect(() => { document.body.setAttribute('data-on', 'true'); }, []);
   return (
     <AppDataProvider>
+      <Realtime />
       <div className="app-shell">
         <Header />
         <main className="page"><Outlet /></main>

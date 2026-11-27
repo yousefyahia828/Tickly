@@ -2,7 +2,7 @@ import Icon from '../Icon';
 import { formatDate, statusLabel } from '../../utils';
 
 // One todo line. Handlers are optional: only the actions you pass are shown.
-export default function TodoRow({ todo, onComplete, onReopen, onEdit, onReschedule, onDelete }) {
+export default function TodoRow({ todo, onComplete, onReopen, onEdit, onReschedule, onDelete, compact = false }) {
   const done = todo.isCompleted || todo.status === 'Completed';
   const toggle = done ? onReopen : onComplete;
   return (
@@ -13,7 +13,7 @@ export default function TodoRow({ todo, onComplete, onReopen, onEdit, onReschedu
       </button>
       <div className="todo-main">
         <p className="todo-title">{todo.title}</p>
-        {todo.description ? <p className="todo-desc">{todo.description}</p> : null}
+        {!compact && todo.description ? <p className="todo-desc">{todo.description}</p> : null}
         <p className="todo-meta">
           <span className={`chip prio-${String(todo.priority).toLowerCase()}`}>{todo.priority}</span>
           <span className={`chip status-${String(todo.status).toLowerCase()}`}>{statusLabel(todo.status)}</span>

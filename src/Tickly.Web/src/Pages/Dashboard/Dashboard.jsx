@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import { authApi, todosApi } from '../../api';
 import { errorMessage } from '../../api/client';
+import { notify } from '../../notify';
 import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
 import Icon from '../../Components/Icon';
@@ -9,91 +11,150 @@ import TodoRow from '../../Components/Todo/TodoRow';
 import TodoModal from '../../Components/Todo/TodoModal';
 import DateDialog from '../../Components/Todo/DateDialog';
 
-const SECTIONS = [
-  ['overdue', 'Overdue', 'Overdue'],
-  ['dueSoon', 'Due soon', 'DueSoon'],
-  ['pending', 'Pending', 'Pending'],
+// Every list tile also has sample rows, so the dashboard never looks blank.
+const LISTS = [
+  { key: 'overdue', label: 'Overdue', filter: 'Overdue', icon: 'alert', tone: 'red',
+    empty: 'Nothing overdue. Nice work.', samples: ['Example: Pay the electricity bill', 'Example: Send the weekly report'] },
+  { key: 'dueSoon', label: 'Due soon', filter: 'DueSoon', icon: 'clock', tone: 'amber',
+    empty: 'Nothing due soon.', samples: ['Example: Book the dentist', 'Example: Prepare Monday’s slides'] },
+  { key: 'pending', label: 'Pending', filter: 'Pending', icon: 'calendar', tone: 'neutral',
+    empty: 'No pending todos yet.', samples: ['Example: Plan the weekend trip', 'Example: Clean up the inbox'] },
 ];
 
 function VerifyBanner() {
   const [state, setState] = useState('idle');
-  const [error, setError] = useState('');
   const send = async () => {
-    setState('busy'); setError('');
-    try { await authApi.requestEmailVerification(); setState('sent'); }
-    catch (e) { setError(errorMessage(e)); setState('idle'); }
+    setState('busy');
+    try { await authApi.requestEmailVerification(); toast.success('Verification email sent'); setState('sent'); }
+    catch (e) { notify.error(e); setState('idle'); }
   };
   return (
     <div className="banner">
       <p>{state === 'sent' ? 'Verification email sent. Check your inbox.' : 'Your email is not verified yet.'}</p>
       {state !== 'sent' && <button type="button" className="btn small" onClick={send} disabled={state === 'busy'}>Send verification email</button>}
-      {error && <p className="form-error">{error}</p>}
     </div>
+  );
+}
+
+function Ring({ value, max }) {
+  const radius = 36;
+  const circ = 2 * Math.PI * radius;
+  const pct = max > 0 ? Math.min(1, value / max) : 0;
+  return (
+    <div className="ring" role="img" aria-label={`${value} of ${max} active todo slots used`}>
+      <svg viewBox="0 0 88 88" aria-hidden="true">
+        <circle className="ring-track" cx="44" cy="44" r={radius} />
+        <circle className="ring-fill" cx="44" cy="44" r={radius} strokeDasharray={`${pct * circ} ${circ}`} />
+      </svg>
+      <span className="ring-text">{value}<small>/{max}</small></span>
+    </div>
+  );
+}
+
+function ListTile({ list, data, loading, onComplete, onReschedule }) {
+  const section = data?.[list.key];
+  const items = section?.items ?? [];
+  return (
+    <section className={`tile tile-list tone-${list.tone}`}>
+      <header className="tile-head">
+        <span className="tile-icon"><Icon name={list.icon} /></span>
+        <h2>{list.label}</h2>
+        <span className="tile-count">{section?.total ?? 0}</span>
+      </header>
+
+      {items.length > 0 ? (
+        <ul className="todo-list">
+          {items.map((t) => <TodoRow key={t.id} todo={t} compact onComplete={onComplete} onReschedule={onReschedule} />)}
+        </ul>
+      ) : (
+        <>
+          <ul className={`todo-list ghosts ${loading ? 'is-loading' : ''}`} aria-hidden="true">
+            {list.samples.map((name) => (
+              <li className="todo-row ghost" key={name}>
+                <span className="todo-check" />
+                <div className="todo-main"><p className="todo-title">{name}</p></div>
+              </li>
+            ))}
+          </ul>
+          {!loading && <p className="tile-empty">{list.empty}</p>}
+        </>
+      )}
+
+      {(section?.total ?? 0) > 0 && (
+        <Link to={`/todos?status=${list.filter}`} className="text-link tile-more">View all {section.total}</Link>
+      )}
+    </section>
   );
 }
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const { progress, refreshProgress, refreshUnread } = useAppData();
+  const { progress, unread, version, refreshProgress, refreshUnread } = useAppData();
   const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [modal, setModal] = useState(null); // { type: 'create' | 'reopen', todo }
+  const [modal, setModal] = useState(null); // { type: 'create' | 'reschedule', todo }
 
   const load = useCallback(() => {
-    todosApi.dashboard(5).then(setData).catch((e) => setError(errorMessage(e)));
+    todosApi.dashboard(4)
+      .then((d) => { setData(d); setError(''); })
+      .catch((e) => setError(errorMessage(e)))
+      .finally(() => setLoading(false));
   }, []);
-  useEffect(load, [load]);
+  useEffect(load, [load, version]);
 
   const refresh = () => { load(); refreshProgress(); refreshUnread(); };
   const complete = async (todo) => {
-    try { await todosApi.complete(todo.id); refresh(); } catch (e) { setError(errorMessage(e)); }
+    try { await todosApi.complete(todo.id); toast.success('Todo completed'); refresh(); }
+    catch (e) { notify.error(e); }
   };
 
-  const used = progress ? Math.min(100, Math.round((progress.activeTodos / Math.max(1, progress.maxActiveTodos)) * 100)) : 0;
-  const empty = data && SECTIONS.every(([key]) => data[key].total === 0);
+  const today = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+  const toNext = progress?.nextLevel != null && progress?.pointsToNextLevel != null;
 
   return (
     <>
       <div className="page-head">
-        <h1>Hi, {user.firstName}</h1>
+        <div>
+          <h1>Hi, {user.firstName}</h1>
+          <p className="muted">{today}</p>
+        </div>
         <button type="button" className="btn primary" onClick={() => setModal({ type: 'create' })}><Icon name="plus" /> New todo</button>
       </div>
 
       {!user.emailVerified && <VerifyBanner />}
       {error && <p className="form-error" role="alert">{error}</p>}
 
-      {progress && (
-        <section className="panel progress">
-          <div>
-            <p className="big">Level {progress.level}</p>
-            <p className="muted">{progress.points} points{progress.nextLevel != null && progress.pointsToNextLevel != null ? ` · ${progress.pointsToNextLevel} to level ${progress.nextLevel}` : ' · top level'}</p>
-          </div>
-          <div className="meter-wrap">
-            <div className="meter" role="progressbar" aria-valuemin="0" aria-valuemax={progress.maxActiveTodos} aria-valuenow={progress.activeTodos}>
-              <span style={{ width: `${used}%` }} />
-            </div>
-            <p className="muted">{progress.activeTodos} of {progress.maxActiveTodos} active todo slots used</p>
-          </div>
+      <div className="bento">
+        <section className="tile tile-stat tone-green">
+          <p className="tile-label"><Icon name="star" /> Level</p>
+          <p className="tile-big">{progress ? progress.level : '–'}</p>
+          <p className="muted">
+            {progress ? `${progress.points} points${toNext ? ` · ${progress.pointsToNextLevel} to level ${progress.nextLevel}` : ' · top level'}` : 'Loading…'}
+          </p>
         </section>
-      )}
 
-      {empty && <p className="empty">Nothing on your plate. Create a todo to get started.</p>}
+        <section className="tile tile-stat tone-amber">
+          <p className="tile-label"><Icon name="check" /> Active slots</p>
+          <Ring value={progress?.activeTodos ?? 0} max={progress?.maxActiveTodos ?? 0} />
+        </section>
 
-      <div className="sections">
-        {data && SECTIONS.map(([key, label, filter]) => (
-          data[key].total > 0 && (
-            <section className="panel" key={key}>
-              <div className="panel-head">
-                <h2>{label} <span className="count">{data[key].total}</span></h2>
-                <Link to={`/todos?status=${filter}`} className="text-link">View all</Link>
-              </div>
-              <ul className="todo-list">
-                {data[key].items.map((t) => (
-                  <TodoRow key={t.id} todo={t} onComplete={complete} onReschedule={(todo) => setModal({ type: 'reschedule', todo })} />
-                ))}
-              </ul>
-            </section>
-          )
+        <Link to="/notifications" className="tile tile-stat tile-link tone-neutral">
+          <p className="tile-label"><Icon name="bell" /> Unread</p>
+          <p className="tile-big">{unread}</p>
+          <p className="muted">{unread === 0 ? 'You are all caught up' : 'Open notifications'}</p>
+        </Link>
+
+        <button type="button" className="tile tile-add" onClick={() => setModal({ type: 'create' })}>
+          <span className="tile-add-icon"><Icon name="plus" /></span>
+          <span>Add a todo</span>
+        </button>
+      </div>
+
+      <div className="bento bento-lists">
+        {LISTS.map((list) => (
+          <ListTile key={list.key} list={list} data={data} loading={loading} onComplete={complete}
+            onReschedule={(todo) => setModal({ type: 'reschedule', todo })} />
         ))}
       </div>
 
@@ -101,7 +162,7 @@ export default function Dashboard() {
       {modal?.type === 'reschedule' && (
         <DateDialog title="Change due date" confirmLabel="Save date" initial={modal.todo.dueOnUtc}
           onClose={() => setModal(null)}
-          onConfirm={async (iso) => { await todosApi.reschedule(modal.todo.id, iso); setModal(null); refresh(); }} />
+          onConfirm={async (iso) => { await todosApi.reschedule(modal.todo.id, iso); toast.success('Due date updated'); setModal(null); refresh(); }} />
       )}
     </>
   );

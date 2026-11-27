@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { toast } from 'react-toastify';
 import { authApi, usersApi } from '../api';
 import { refreshAccessToken, setSessionExpiredHandler, tokenStore } from '../api/client';
 
@@ -17,7 +18,10 @@ export function AuthProvider({ children }) {
 
   // On page load the in-memory token is gone, so try the refresh cookie first.
   useEffect(() => {
-    setSessionExpiredHandler(() => setUser(null));
+    setSessionExpiredHandler(() => {
+      setUser(null);
+      toast.warning('Your session expired. Sign in again.', { toastId: 'session-expired' });
+    });
     (async () => {
       try {
         await refreshAccessToken();
@@ -47,6 +51,7 @@ export function AuthProvider({ children }) {
     try { await authApi.logout(); } catch { /* clear locally anyway */ }
     tokenStore.clear();
     setUser(null);
+    toast.info('You are signed out');
   }, []);
 
   const value = useMemo(
