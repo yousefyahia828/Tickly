@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using NpgsqlTypes;
 using Tickly.Api.Database;
 
 #nullable disable
@@ -280,12 +279,6 @@ namespace Tickly.Api.Database.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("reminder_sent_on_utc");
 
-                    b.Property<NpgsqlTsVector>("SearchVector")
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("tsvector")
-                        .HasColumnName("search_vector")
-                        .HasComputedColumnSql("setweight(to_tsvector('simple', coalesce(\"title\", '')), 'A') ||\r\nsetweight(to_tsvector('simple', coalesce(\"description\", '')), 'B')", true);
-
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -298,11 +291,6 @@ namespace Tickly.Api.Database.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_todo_items");
-
-                    b.HasIndex("SearchVector")
-                        .HasDatabaseName("ix_todo_items_search_vector");
-
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchVector"), "GIN");
 
                     b.HasIndex("UserId", "DueOnUtc")
                         .HasDatabaseName("ix_todo_items_due_active")

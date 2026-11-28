@@ -1,6 +1,5 @@
 ﻿using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
-using NpgsqlTypes;
 using System.Linq.Expressions;
 using System.Text.Json.Serialization;
 
@@ -12,7 +11,7 @@ public static class Get
     public enum StatusFilter { All, Active, Pending, DueSoon, Overdue, Completed }
 
     [JsonConverter(typeof(JsonStringEnumConverter))]
-    public enum SortBy { DueDate, Priority, CreatedOn, Relevance }
+    public enum SortBy { DueDate, Priority, CreatedOn }
 
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public enum SortDirection { Asc, Desc }
@@ -51,16 +50,13 @@ public static class Get
             RuleFor(q => q.Priority).IsInEnum().When(q => q.Priority.HasValue);
             RuleFor(q => q.SortBy).IsInEnum().When(q => q.SortBy.HasValue);
             RuleFor(q => q.SortDirection).IsInEnum();
-            RuleFor(q => q.SortBy)
-                .NotEqual(SortBy.Relevance)
-                .When(q => string.IsNullOrWhiteSpace(q.SearchTerms))
-                .WithMessage("Relevance sorting needs search terms.");
         }
     }
 
     internal sealed class Handler(
         ApplicationDbContext dbContext,
-        IDateTimeProvider dateTimeProvider) : IQueryHandler<Query, PagedResult<Response>>
+        IDateTimeProvider dateTimeProvider)
+        : IQueryHandler<Query, PagedResult<Response>>
     {
         private static readonly Expression<Func<TodoItem, int>> PriorityRank = t =>
             t.Priority == Priority.High ? 2 :
@@ -71,17 +67,16 @@ public static class Get
             CancellationToken cancellationToken)
         {
             var now = dateTimeProvider.UtcNow;
-            var hasSearch = !string.IsNullOrWhiteSpace(query.SearchTerms);
 
             var todos = dbContext.TodoItems
                 .AsNoTracking()
                 .Where(t => t.UserId == query.UserId);
 
-            if (hasSearch)
+            if (!string.IsNullOrWhiteSpace(query.SearchTerms))
             {
                 todos = todos.Where(t =>
-                    EF.Property<NpgsqlTsVector>(t, "SearchVector")
-                        .Matches(EF.Functions.WebSearchToTsQuery(query.SearchTerms!)));
+                    EF.Functions.ILike(t.Title, $"%{query.SearchTerms}%") ||
+                    EF.Functions.ILike(t.Description!, $"%{query.SearchTerms}%"));
             }
 
             todos = query.Status switch
@@ -99,14 +94,11 @@ public static class Get
                 todos = todos.Where(t => t.Priority == priority);
             }
 
-            var sortBy = query.SortBy ?? (hasSearch ? SortBy.Relevance : SortBy.DueDate);
+            var sortBy = query.SortBy ?? SortBy.DueDate;
             var desc = query.SortDirection == SortDirection.Desc;
 
             IOrderedQueryable<TodoItem> ordered = (sortBy, desc) switch
             {
-                (SortBy.Relevance, _) => todos.OrderByDescending(t =>
-                    EF.Property<NpgsqlTsVector>(t, "SearchVector")
-                        .Rank(EF.Functions.WebSearchToTsQuery(query.SearchTerms!))),
                 (SortBy.Priority, true) => todos.OrderByDescending(PriorityRank),
                 (SortBy.Priority, false) => todos.OrderBy(PriorityRank),
                 (SortBy.CreatedOn, true) => todos.OrderByDescending(t => t.CreatedOnUtc),

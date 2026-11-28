@@ -1,5 +1,4 @@
 ﻿using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using NpgsqlTypes;
 using Tickly.Api.Todos;
 using Tickly.Api.Users;
 
@@ -24,15 +23,6 @@ internal sealed class TodoItemConfiguration : IEntityTypeConfiguration<TodoItem>
 
         builder.Property(x => x.OverdueReminderCount).HasDefaultValue(0);
         builder.Property(x => x.IsScored).HasDefaultValue(false);
-
-        builder.Property<NpgsqlTsVector>("SearchVector").HasComputedColumnSql(
-            """
-            setweight(to_tsvector('simple', coalesce("title", '')), 'A') ||
-            setweight(to_tsvector('simple', coalesce("description", '')), 'B')
-            """,
-            stored: true);
-
-        builder.HasIndex("SearchVector").HasMethod("GIN");
 
         builder.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).IsRequired();
 
