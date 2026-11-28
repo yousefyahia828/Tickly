@@ -21,6 +21,7 @@ using Tickly.Api.Scoring;
 using Tickly.Api.Settings;
 using Tickly.Api.Todos;
 using Tickly.Api.Users;
+using ISender = FluentEmail.Core.Interfaces.ISender;
 
 namespace Tickly.Api;
 
@@ -185,15 +186,17 @@ public static class DependencyInjection
 
         private IServiceCollection AddFluentEmail(IConfiguration configuration)
         {
-            services
-                .AddFluentEmail(
-                    configuration["Email:SenderEmail"],
-                    configuration["Email:SenderName"])
-                .AddSmtpSender(
-                    host: configuration["Email:Host"],
-                    port: configuration.GetSection("Email:Port").Get<int>(),
-                    username: configuration["Email:Username"],
-                    password: configuration["Email:Password"]);
+            services.AddFluentEmail(
+                configuration["Email:SenderEmail"],
+                configuration["Email:SenderName"]);
+
+            services.AddHttpClient<BrevoSender>(client =>
+            {
+                client.BaseAddress = new Uri("https://api.brevo.com/");
+                client.Timeout = TimeSpan.FromSeconds(15);
+            });
+
+            services.AddTransient<ISender>(sp => sp.GetRequiredService<BrevoSender>());
 
             return services;
         }

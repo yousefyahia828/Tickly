@@ -34,6 +34,7 @@ services:
       - App__FrontendUrl=${FRONTEND_URL}
       - Email__Username=${EMAIL_USERNAME}
       - Email__Password=${EMAIL_PASSWORD}
+      - Email__BrevoApiKey=${BREVO_API_KEY}
       # - OTEL_EXPORTER_OTLP_ENDPOINT=http://aspire-dashboard:18889
       # - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
       - OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp-gateway-prod-us-east-3.grafana.net/otlp
