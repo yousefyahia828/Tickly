@@ -6,9 +6,8 @@ const data = (res) => res.data;
 export const PRIORITIES = ['Low', 'Medium', 'High'];
 export const priorityToInt = (name) => Math.max(0, PRIORITIES.indexOf(name));
 
-// The spec has no option for signing out other sessions yet. This is the assumed field name;
-// change it here once the backend confirms it.
-export const LOGOUT_OTHER_SESSIONS_FIELD = 'logoutOtherSessions';
+// ChangePassword.Request.RevokeOtherSessions on the API (camelCased by System.Text.Json).
+export const REVOKE_OTHER_SESSIONS_FIELD = 'revokeOtherSessions';
 
 export const authApi = {
   logout: () => api.post('/auth/logout'),

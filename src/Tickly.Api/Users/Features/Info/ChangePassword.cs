@@ -120,7 +120,7 @@ public static class ChangePassword
 
                 var result = await sender.Send(command, cancellationToken);
 
-                if (command.RevokeOtherSessions)
+                if (result.IsSuccess && command.RevokeOtherSessions)
                 {
                     CookieHelpers.SetRefreshCookie(
                         httpContext,
