@@ -11,12 +11,20 @@ export function AppDataProvider({ children }) {
   const [progress, setProgress] = useState(null);
   const [unread, setUnread] = useState(0);
   const [version, setVersion] = useState(0);
+  const [lastDelta, setLastDelta] = useState(null);
   const listeners = useRef(new Set());
 
   const refreshProgress = useCallback(
     () => progressApi.get().then(setProgress).catch(() => {}), []);
   const refreshUnread = useCallback(
     () => notificationsApi.unreadCount().then((r) => setUnread(r.unreadNotificationsCount)).catch(() => {}), []);
+  // progress.changed from SignalR: points and level are the truth, difference is for display only.
+  // The payload lacks next level and slot limits, so we also refetch the full progress.
+  const applyProgress = useCallback(({ points, level, difference }) => {
+    setProgress((p) => (p ? { ...p, points, level } : p));
+    if (difference) setLastDelta({ id: Date.now(), value: difference });
+    progressApi.get().then(setProgress).catch(() => {});
+  }, []);
   const bump = useCallback(() => setVersion((v) => v + 1), []);
 
   const subscribeNotifications = useCallback((fn) => {
@@ -37,8 +45,8 @@ export function AppDataProvider({ children }) {
   }, [refreshProgress, refreshUnread]);
 
   const value = useMemo(
-    () => ({ progress, unread, version, bump, refreshProgress, refreshUnread, subscribeNotifications, addNotification }),
-    [progress, unread, version, bump, refreshProgress, refreshUnread, subscribeNotifications, addNotification],
+    () => ({ progress, unread, version, lastDelta, bump, applyProgress, refreshProgress, refreshUnread, subscribeNotifications, addNotification }),
+    [progress, unread, version, lastDelta, bump, applyProgress, refreshProgress, refreshUnread, subscribeNotifications, addNotification],
   );
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>;
 }

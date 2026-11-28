@@ -1,5 +1,8 @@
 import { ToastContainer } from 'react-toastify';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
+
+// The hosted preview has no real URL bar, so it keeps the route in memory.
+const Router = import.meta.env.VITE_ROUTER === 'memory' ? MemoryRouter : BrowserRouter;
 import { AuthProvider } from './context/AuthContext';
 import { GuestRoute, ProtectedRoute } from './Components/Layout/Guards';
 import AppLayout from './Components/Layout/AppLayout';
@@ -13,7 +16,7 @@ import InvalidLink from './Pages/Public/InvalidLink';
 
 function App() {
   return (
-    <BrowserRouter>
+    <Router>
       <AuthProvider>
         <Routes>
           <Route path="/" element={<GuestRoute><Home /></GuestRoute>} />
@@ -35,7 +38,7 @@ function App() {
         </Routes>
       </AuthProvider>
       <ToastContainer position="top-right" theme="dark" limit={4} newestOnTop closeOnClick pauseOnHover autoClose={4500} />
-    </BrowserRouter>
+    </Router>
   );
 }
 

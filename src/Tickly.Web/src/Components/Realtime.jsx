@@ -2,9 +2,11 @@ import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as signalR from '@microsoft/signalr';
 import { toast } from 'react-toastify';
-import { tokenStore } from '../api/client';
+import { MOCK, tokenStore } from '../api/client';
+import { mockEvents, pushDemoNotification } from '../api/mock';
 import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
+import { confettiRain } from '../effects';
 import { readNotificationBody } from '../utils';
 
 const buildHub = (url) =>
@@ -44,41 +46,69 @@ export default function Realtime() {
   useEffect(() => {
     let cancelled = false;
     const timers = [];
-    const inApp = buildHub('/hubs/notifications');
-    const email = buildHub('/hubs/email-notification');
-
-    inApp.on('notification.created', (n) => {
+    const onCreated = (n) => {
       const { addNotification, bump, refreshProgress, navigate: go } = latest.current;
       addNotification({ ...n, isRead: false });
       bump();
-      if (n.type === 'progress.levelup') refreshProgress();
+      if (n.type === 'progress.levelup') { refreshProgress(); confettiRain(); }
       (TOAST_BY_TYPE[n.type] ?? toast.info)(<NotificationToast n={n} />, {
         toastId: `n-${n.id}`,
         onClick: () => go('/notifications'),
       });
-    });
-
-    email.on('email.verified', () => {
+    };
+    const onProgress = ({ points, level, difference }) => {
+      const { applyProgress, progress: current } = latest.current;
+      const leveledUp = current && level > current.level;
+      applyProgress({ points, level, difference });
+      if (difference) {
+        (difference > 0 ? toast.success : toast.warning)(`${difference > 0 ? '+' : '−'}${Math.abs(difference)} points`, { toastId: `pts-${Date.now()}` });
+      }
+      if (leveledUp) confettiRain();
+    };
+    const onEmailVerified = () => {
       latest.current.refreshUser().catch(() => {});
       toast.success('Your email is verified', { toastId: 'email-verified' });
-    });
-
-    email.on('pending-email.verified', () => {
+    };
+    const onEmailChanged = () => {
       latest.current.refreshUser().catch(() => {});
       toast.success('Your email address was changed', { toastId: 'email-changed' });
-    });
+    };
+
+    // Demo mode: the fake API emits the same messages locally instead of using SignalR.
+    if (MOCK) {
+      const created = (e) => onCreated(e.detail);
+      mockEvents.addEventListener('notification.created', created);
+      const progressed = (e) => onProgress(e.detail);
+      mockEvents.addEventListener('progress.changed', progressed);
+      mockEvents.addEventListener('email.verified', onEmailVerified);
+      mockEvents.addEventListener('pending-email.verified', onEmailChanged);
+      const demoPush = setTimeout(pushDemoNotification, 12000);
+      return () => {
+        clearTimeout(demoPush);
+        mockEvents.removeEventListener('notification.created', created);
+        mockEvents.removeEventListener('progress.changed', progressed);
+        mockEvents.removeEventListener('email.verified', onEmailVerified);
+        mockEvents.removeEventListener('pending-email.verified', onEmailChanged);
+      };
+    }
+
+    const inApp = buildHub('/hubs/notifications');
+    const email = buildHub('/hubs/email-notification');
+    const progressHub = buildHub('/hubs/progress');
+    progressHub.on('progress.changed', onProgress);
+    inApp.on('notification.created', onCreated);
+    email.on('email.verified', onEmailVerified);
+    email.on('pending-email.verified', onEmailChanged);
 
     // Messages are not replayed, so after a drop we re-fetch what we may have missed.
+    // Connection status is intentionally silent: no toast on lost / restored.
     const watch = (conn) => {
-      conn.onreconnecting(() => toast.warning('Live updates lost. Reconnecting…', { toastId: 'rt-lost', autoClose: false }));
       conn.onreconnected(() => {
         const { refreshUnread, refreshProgress, bump } = latest.current;
-        toast.dismiss('rt-lost');
-        toast.success('Live updates restored', { toastId: 'rt-ok' });
         refreshUnread(); refreshProgress(); bump();
       });
     };
-    watch(inApp); watch(email);
+    watch(inApp); watch(email); watch(progressHub);
 
     const start = async (conn, attempt = 0) => {
       try { await conn.start(); }
@@ -87,12 +117,12 @@ export default function Realtime() {
         timers.push(setTimeout(() => start(conn, attempt + 1), Math.min(30000, 2000 * 2 ** attempt)));
       }
     };
-    start(inApp); start(email);
+    start(inApp); start(email); start(progressHub);
 
     return () => {
       cancelled = true;
       timers.forEach(clearTimeout);
-      inApp.stop(); email.stop();
+      inApp.stop(); email.stop(); progressHub.stop();
     };
   }, []);
 
