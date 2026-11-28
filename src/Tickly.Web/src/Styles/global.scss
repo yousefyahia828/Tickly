@@ -693,6 +693,18 @@ body[data-on="false"] .bulb-filament {
   font-weight: 500;
 }
 
+/* Browser autofill must not repaint the input: keep the wrapper's look (the transition delay keeps the
+   browser's own background from ever showing). */
+.input-wrapper input:-webkit-autofill,
+.input-wrapper input:-webkit-autofill:hover,
+.input-wrapper input:-webkit-autofill:focus,
+.input-wrapper input:-webkit-autofill:active {
+  -webkit-text-fill-color: #fff;
+  caret-color: #fff;
+  border-radius: inherit;
+  transition: background-color 600000s 0s, color 600000s 0s;
+}
+
 .input-wrapper input::placeholder {
   color: var(--text-dim);
   font-weight: 400;

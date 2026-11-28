@@ -61,7 +61,7 @@ const PASSWORD_ERRORS = {
   codeFields: { 'Users.InvalidPassword': 'currentPassword', 'Users.SamePassword': 'newPassword' },
 };
 
-function PasswordForm() {
+function PasswordForm({ user }) {
   const empty = { currentPassword: '', newPassword: '', confirmNewPassword: '', revokeOthers: false };
   const [form, setForm] = useState(empty);
   const { busy, message, fields, clearField, run } = useAction(PASSWORD_ERRORS);
@@ -79,6 +79,9 @@ function PasswordForm() {
   return (
     <form className="panel stack" onSubmit={submit} noValidate>
       <h2>Password</h2>
+      {/* Lets the browser tie the new password to this account and offer to update the saved one. */}
+      <input type="text" name="username" autoComplete="username" value={user.email} readOnly tabIndex={-1} aria-hidden="true"
+        style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />
       <FormField id="currentPassword" label="Current password" error={fields.currentPassword}>
         <input {...controlProps('currentPassword', fields.currentPassword)} type="password" autoComplete="current-password"
           value={form.currentPassword} onChange={set('currentPassword')} />
@@ -164,7 +167,7 @@ export default function Profile() {
       <div className="sections">
         <NameForm user={user} refreshUser={refreshUser} />
         <EmailSection user={user} refreshUser={refreshUser} />
-        <PasswordForm />
+        <PasswordForm user={user} />
       </div>
     </>
   );

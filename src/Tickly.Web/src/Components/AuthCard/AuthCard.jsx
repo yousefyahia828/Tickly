@@ -26,6 +26,29 @@ const KNOWN_FIELDS = {
 };
 const CODE_FIELDS = { 'Users.EmailNotUnique': 'email' };
 
+// This form never navigates (it is a SPA), and Chromium browsers (Chrome, Brave, Edge) only offer to save a password after
+// a real form submission. So once the credentials are known to work, submit the same form natively into a hidden iframe.
+// The target is about:blank, so nothing is sent anywhere and the page does not move; the browser just sees a successful
+// submission and shows its "Save password?" prompt.
+function submitToPasswordManager(form) {
+  try {
+    let sink = document.querySelector('iframe[name="credential-sink"]');
+    if (!sink) {
+      sink = document.createElement('iframe');
+      sink.name = 'credential-sink';
+      sink.title = 'credential-sink';
+      sink.tabIndex = -1;
+      sink.setAttribute('aria-hidden', 'true');
+      sink.style.display = 'none';
+      document.body.appendChild(sink);
+    }
+    form.target = 'credential-sink';
+    form.action = 'about:blank';
+    form.method = 'post';
+    form.submit(); // the native submit() does not fire the React onSubmit handler again
+  } catch { /* unsupported: the browser's own heuristics still apply */ }
+}
+
 function Field({ id, label, icon, right, error, ...input }) {
   return (
     <div className={`form-group ${error ? 'has-error' : ''}`.trim()}>
@@ -61,14 +84,17 @@ export default function AuthCard({ lampApi }) {
 
   const onSubmit = async (e) => {
     e.preventDefault();
+    const formEl = e.currentTarget;
     if (!lampApi.current?.isOn()) { lampApi.current?.pull(); return; }
     setBusy(true); clear(); setNotice('');
     try {
       if (view === 'signin') {
         const me = await login(form.email, form.password);
+        submitToPasswordManager(formEl);
         toast.success(`Welcome back, ${me.firstName}`);
       } else if (view === 'register') {
         const me = await register(form);
+        submitToPasswordManager(formEl);
         toast.success(`Welcome, ${me.firstName}! Check your email to verify your account.`);
       } else {
         await authApi.forgotPassword(form.email);
@@ -99,17 +125,17 @@ export default function AuthCard({ lampApi }) {
           </div>
         )}
 
-        <form className="auth-form" onSubmit={onSubmit} autoComplete="on" noValidate={view !== 'signin'}>
+        <form className="auth-form" method="post" onSubmit={onSubmit} autoComplete="on" noValidate={view !== 'signin'}>
           {view === 'register' && (
             <div className="name-row">
-              <Field id="firstName" label="First name" icon="user" type="text" autoComplete="given-name"
+              <Field id="firstName" name="firstName" label="First name" icon="user" type="text" autoComplete="given-name"
                 placeholder="First name" value={form.firstName} onChange={set('firstName')} error={fields.firstName} />
-              <Field id="lastName" label="Last name" icon="user" type="text" autoComplete="family-name"
+              <Field id="lastName" name="lastName" label="Last name" icon="user" type="text" autoComplete="family-name"
                 placeholder="Last name" value={form.lastName} onChange={set('lastName')} error={fields.lastName} />
             </div>
           )}
 
-          <Field id="email" label="Email" icon="mail" type="email" autoComplete="email" required={view === 'signin'}
+          <Field id="email" name="email" label="Email" icon="mail" type="email" autoComplete={view === 'forgot' ? 'email' : 'username'} required={view === 'signin'}
             placeholder="you@example.com" value={form.email} onChange={set('email')} error={fields.email} />
 
           {view !== 'forgot' && (
@@ -120,7 +146,7 @@ export default function AuthCard({ lampApi }) {
               </div>
               <div className="input-wrapper">
                 <Icon name="lock" className="field-icon" />
-                <input id="password" required={view === 'signin'} type={showPass ? 'text' : 'password'} placeholder="Enter password"
+                <input id="password" name="password" required={view === 'signin'} type={showPass ? 'text' : 'password'} placeholder="Enter password"
                   aria-invalid={fields.password ? true : undefined} aria-describedby={fields.password ? 'password-error' : undefined}
                   autoComplete={view === 'signin' ? 'current-password' : 'new-password'}
                   value={form.password} onChange={set('password')} />
