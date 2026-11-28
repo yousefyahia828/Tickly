@@ -5,6 +5,7 @@ import { authApi } from '../../api';
 import { errorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import Icon from '../../Components/Icon';
+import useCooldown from '../../hooks/useCooldown';
 import PublicShell from './PublicShell';
 
 const CONTENT = {
@@ -19,18 +20,21 @@ const CONTENT = {
 };
 const GENERIC = { title: 'Link not valid', text: 'This link is invalid or has expired.' };
 
-function ResendVerification() {
+function ResendVerification({ email }) {
+  const cooldown = useCooldown(`verify-email:${email.toLowerCase()}`, 60);
   const [state, setState] = useState({ busy: false, sent: false, error: '' });
   const send = async () => {
     setState({ busy: true, sent: false, error: '' });
-    try { await authApi.requestEmailVerification(); toast.success('Verification email sent'); setState({ busy: false, sent: true, error: '' }); }
+    try { await authApi.requestEmailVerification(); toast.success('Verification email sent'); setState({ busy: false, sent: true, error: '' }); cooldown.start(); }
     catch (e) { setState({ busy: false, sent: false, error: errorMessage(e) }); }
   };
   return (
     <>
-      {state.sent && <p className="form-notice" role="status">A new verification email is on its way.</p>}
+      {state.sent && <p className="form-notice" role="status">A new verification email is on its way. Check your Spam folder if you can’t find it.</p>}
       {state.error && <p className="form-error" role="alert">{state.error}</p>}
-      {!state.sent && <button type="button" className="btn primary" onClick={send} disabled={state.busy}>Send a new verification email</button>}
+      <button type="button" className="btn primary" onClick={send} disabled={state.busy || cooldown.active}>
+        {cooldown.active ? `Resend in ${cooldown.left}s` : 'Send a new verification email'}
+      </button>
     </>
   );
 }
@@ -49,7 +53,7 @@ export default function InvalidLink() {
 
       {ready && type === 'email-verification' && (user ? (
         <>
-          <ResendVerification />
+          <ResendVerification email={user.email} />
           <Link className="text-link" to="/dashboard">Go to dashboard</Link>
         </>
       ) : (

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as signalR from '@microsoft/signalr';
 import { toast } from 'react-toastify';
-import { MOCK, tokenStore } from '../api/client';
+import { MOCK, refreshAccessToken, tokenStore } from '../api/client';
 import { mockEvents, pushDemoNotification } from '../api/mock';
 import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
@@ -65,8 +65,15 @@ export default function Realtime() {
       }
       if (leveledUp) confettiRain();
     };
-    const onEmailVerified = () => {
-      latest.current.refreshUser().catch(() => {});
+    // The API checks the email_verified claim inside the access token, and this tab still holds the old one
+    // (issued while the email was unverified). Get a fresh token first, otherwise every todo/progress request
+    // keeps answering 403 "You are not allowed to do that" until the next sign-in.
+    const onEmailVerified = async () => {
+      try { await refreshAccessToken(); } catch { /* the interceptor retries on the next 401 */ }
+      const { refreshUser, refreshProgress, bump } = latest.current;
+      await refreshUser().catch(() => {});
+      refreshProgress();
+      bump(); // pages that load their own data (dashboard, todos) fetch again and drop the stale error
       toast.success('Your email is verified', { toastId: 'email-verified' });
     };
     const onEmailChanged = () => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import useCooldown, { startCooldown } from '../../hooks/useCooldown';
 import { useSearchParams } from 'react-router-dom';
 import { gsap } from 'gsap';
 import { toast } from 'react-toastify';
@@ -73,6 +74,7 @@ export default function AuthCard({ lampApi }) {
   const { message: error, fields, apply, clear, clearField } = useFormErrors();
   const [notice, setNotice] = useState('');
   const first = useRef(true);
+  const resetCooldown = useCooldown('forgot-password', 60);
 
   useEffect(() => {
     if (first.current) { first.current = false; return; }
@@ -86,6 +88,7 @@ export default function AuthCard({ lampApi }) {
     e.preventDefault();
     const formEl = e.currentTarget;
     if (!lampApi.current?.isOn()) { lampApi.current?.pull(); return; }
+    if (view === 'forgot' && resetCooldown.active) return;
     setBusy(true); clear(); setNotice('');
     try {
       if (view === 'signin') {
@@ -94,10 +97,12 @@ export default function AuthCard({ lampApi }) {
         toast.success(`Welcome back, ${me.firstName}`);
       } else if (view === 'register') {
         const me = await register(form);
+        startCooldown(`verify-email:${form.email.toLowerCase()}`, 60); // sign-up already sent the verification email
         submitToPasswordManager(formEl);
         toast.success(`Welcome, ${me.firstName}! Check your email to verify your account. If you can’t find it, look in your Spam folder.`);
       } else {
         await authApi.forgotPassword(form.email);
+        resetCooldown.start();
         setNotice('If that email has an account, a reset link is on its way.');
         toast.info('If that email has an account, a reset link is on its way.');
       }
@@ -170,10 +175,10 @@ export default function AuthCard({ lampApi }) {
           {error && <p className="form-error" role="alert">{error}</p>}
           {notice && <p className="form-notice" role="status">{notice}</p>}
 
-          <button className="submit-btn" type="submit" disabled={busy}>
+          <button className="submit-btn" type="submit" disabled={busy || (view === 'forgot' && resetCooldown.active)}>
             <span className="btn-glow-layer" />
             <span className={`btn-content ${busy ? 'hidden' : ''}`}>
-              <span className="btn-text">{BUTTON[view]}</span>
+              <span className="btn-text">{view === 'forgot' && resetCooldown.active ? `Resend in ${resetCooldown.left}s` : BUTTON[view]}</span>
               <Icon name="arrow" className="btn-arrow" />
             </span>
             <div className={`btn-spinner ${busy ? '' : 'hidden'}`} />

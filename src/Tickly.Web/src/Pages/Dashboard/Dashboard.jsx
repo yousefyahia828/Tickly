@@ -5,6 +5,7 @@ import { authApi, todosApi } from '../../api';
 import { errorMessage } from '../../api/client';
 import { notify } from '../../notify';
 import { useAuth } from '../../context/AuthContext';
+import useCooldown from '../../hooks/useCooldown';
 import { useAppData } from '../../context/AppDataContext';
 import CountUp from '../../Components/CountUp';
 import Icon from '../../Components/Icon';
@@ -22,17 +23,22 @@ const LISTS = [
     empty: 'No pending todos yet.', samples: ['Example: Plan the weekend trip', 'Example: Clean up the inbox'] },
 ];
 
-function VerifyBanner() {
-  const [state, setState] = useState('idle');
+function VerifyBanner({ email }) {
+  // Same key as the Profile page: both buttons send the same email, so they share one cooldown.
+  const cooldown = useCooldown(`verify-email:${email.toLowerCase()}`, 60);
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
   const send = async () => {
-    setState('busy');
-    try { await authApi.requestEmailVerification(); toast.success('Verification email sent'); setState('sent'); }
-    catch (e) { notify.error(e); setState('idle'); }
+    setBusy(true);
+    try { await authApi.requestEmailVerification(); toast.success('Verification email sent'); setSent(true); cooldown.start(); }
+    catch (e) { notify.error(e); }
+    finally { setBusy(false); }
   };
+  const label = cooldown.active ? `Resend in ${cooldown.left}s` : sent ? 'Resend email' : 'Send verification email';
   return (
     <div className="banner">
-      <p>{state === 'sent' ? 'Verification email sent. Check your inbox, or your Spam folder if you can’t find it.' : 'Your email is not verified yet.'}</p>
-      {state !== 'sent' && <button type="button" className="btn small" onClick={send} disabled={state === 'busy'}>Send verification email</button>}
+      <p>{sent || cooldown.active ? 'Verification email sent. Check your inbox, or your Spam folder if you can’t find it.' : 'Your email is not verified yet.'}</p>
+      <button type="button" className="btn small" onClick={send} disabled={busy || cooldown.active}>{label}</button>
     </div>
   );
 }
@@ -104,7 +110,8 @@ export default function Dashboard() {
       .catch((e) => setError(errorMessage(e)))
       .finally(() => setLoading(false));
   }, []);
-  useEffect(load, [load, version]);
+  // Also reload when the email gets verified: the old 403 must not stay on screen.
+  useEffect(load, [load, version, user.emailVerified]);
 
   const refresh = () => { load(); refreshProgress(); refreshUnread(); };
   const complete = async (todo) => {
@@ -125,7 +132,7 @@ export default function Dashboard() {
         <button type="button" className="btn primary" onClick={() => setModal({ type: 'create' })}><Icon name="plus" /> New todo</button>
       </div>
 
-      {!user.emailVerified && <VerifyBanner />}
+      {!user.emailVerified && <VerifyBanner email={user.email} />}
       {error && <p className="form-error" role="alert">{error}</p>}
 
       <div className="bento">
