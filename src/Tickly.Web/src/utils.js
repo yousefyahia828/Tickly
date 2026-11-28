@@ -80,3 +80,12 @@ export function passwordStrength(pw) {
   if (!checks[0].ok) steps = Math.min(steps, 2);
   return { steps, percent: steps * 25, label: ['', 'Weak', 'Fair', 'Good', 'Strong'][steps], checks };
 }
+
+// "in 2d 4h" / "overdue by 3h" for an open todo's due date.
+export function dueIn(s) {
+  const diff = new Date(asUtc(s)).getTime() - Date.now();
+  const mins = Math.max(1, Math.round(Math.abs(diff) / 60000));
+  const d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60;
+  const span = d ? `${d}d${h ? ` ${h}h` : ''}` : h ? `${h}h${m ? ` ${m}m` : ''}` : `${m}m`;
+  return { late: diff < 0, text: diff < 0 ? `overdue by ${span}` : `in ${span}`, soon: diff >= 0 && diff < 24 * 3600 * 1000 };
+}
