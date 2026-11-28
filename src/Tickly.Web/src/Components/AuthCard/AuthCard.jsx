@@ -95,7 +95,7 @@ export default function AuthCard({ lampApi }) {
       } else if (view === 'register') {
         const me = await register(form);
         submitToPasswordManager(formEl);
-        toast.success(`Welcome, ${me.firstName}! Check your email to verify your account.`);
+        toast.success(`Welcome, ${me.firstName}! Check your email to verify your account. If you can’t find it, look in your Spam folder.`);
       } else {
         await authApi.forgotPassword(form.email);
         setNotice('If that email has an account, a reset link is on its way.');

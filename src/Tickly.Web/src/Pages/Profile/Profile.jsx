@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
 import { REVOKE_OTHER_SESSIONS_FIELD, authApi, usersApi } from '../../api';
 import FormField from '../../Components/Form/FormField';
@@ -19,7 +19,7 @@ function useAction(options) {
     catch (e) { apply(e, options); return false; }
     finally { setBusy(false); }
   };
-  return { busy, message, fields, clearField, run };
+  return { busy, message, fields, clearField, clear, run };
 }
 
 function Feedback({ message }) {
@@ -117,9 +117,17 @@ function EmailSection({ user, refreshUser }) {
   const change = useAction(EMAIL_ERRORS);
   const verify = useAction();
 
+  // The 403 shown here came from acting while the email was unverified; once the SignalR
+  // 'email.verified' message flips the flag, those leftover errors no longer apply.
+  const { clear: clearChange } = change;
+  const { clear: clearVerify } = verify;
+  useEffect(() => {
+    if (user.emailVerified) { clearChange(); clearVerify(); }
+  }, [user.emailVerified, clearChange, clearVerify]);
+
   const request = async (e) => {
     e.preventDefault();
-    if (await change.run(async () => { await usersApi.requestEmailChange(newEmail.trim()); await refreshUser(); }, 'Check the new address for a confirmation link.')) setNewEmail('');
+    if (await change.run(async () => { await usersApi.requestEmailChange(newEmail.trim()); await refreshUser(); }, 'Check the new address for a confirmation link (and its Spam folder if it doesn’t show up).')) setNewEmail('');
   };
 
   return (
@@ -128,7 +136,7 @@ function EmailSection({ user, refreshUser }) {
       <p>{user.email} <span className={`chip ${user.emailVerified ? 'status-completed' : 'status-overdue'}`}>{user.emailVerified ? 'Verified' : 'Not verified'}</span></p>
       {!user.emailVerified && (
         <div>
-          <button type="button" className="btn small" disabled={verify.busy} onClick={() => verify.run(() => authApi.requestEmailVerification(), 'Verification email sent.')}>Send verification email</button>
+          <button type="button" className="btn small" disabled={verify.busy} onClick={() => verify.run(() => authApi.requestEmailVerification(), 'Verification email sent. Check your inbox, or your Spam folder if you can’t find it.')}>Send verification email</button>
           <Feedback message={verify.message} />
         </div>
       )}
@@ -137,7 +145,7 @@ function EmailSection({ user, refreshUser }) {
         <div className="stack">
           <p className="muted">Waiting for you to confirm <strong>{user.pendingEmail}</strong>.</p>
           <div className="btn-row">
-            <button type="button" className="btn small" disabled={change.busy} onClick={() => change.run(() => usersApi.requestEmailChangeVerification(), 'Confirmation email sent again.')}>Resend confirmation</button>
+            <button type="button" className="btn small" disabled={change.busy} onClick={() => change.run(() => usersApi.requestEmailChangeVerification(), 'Confirmation email sent again. Check your inbox or Spam folder.')}>Resend confirmation</button>
             <button type="button" className="btn small ghost" disabled={change.busy} onClick={() => change.run(async () => { await usersApi.cancelEmailChange(); await refreshUser(); }, 'Email change cancelled.')}>Cancel change</button>
           </div>
           <Feedback message={change.message} />

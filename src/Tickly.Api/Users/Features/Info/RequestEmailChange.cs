@@ -87,6 +87,7 @@ public static class RequestEmailChange
                          <p>Confirm your new email address by clicking the link below.</p>
                          <p><a href="{link}">Confirm email change</a></p>
                          <p>This link expires in {lifetimeInDays} {(lifetimeInDays == 1 ? "day" : "days")}.</p>
+                         <p style="color:#6b7280;font-size:12px">Tip: if this email landed in your Spam folder, mark it as “Not spam” so future messages reach your inbox.</p>
                          """;
 
             await emailSender.SendAsync(

@@ -31,7 +31,7 @@ function VerifyBanner() {
   };
   return (
     <div className="banner">
-      <p>{state === 'sent' ? 'Verification email sent. Check your inbox.' : 'Your email is not verified yet.'}</p>
+      <p>{state === 'sent' ? 'Verification email sent. Check your inbox, or your Spam folder if you can’t find it.' : 'Your email is not verified yet.'}</p>
       {state !== 'sent' && <button type="button" className="btn small" onClick={send} disabled={state === 'busy'}>Send verification email</button>}
     </div>
   );
