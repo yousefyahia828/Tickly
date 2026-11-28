@@ -22,8 +22,8 @@ const PRIORITY_OPTIONS = [
   { value: 'Medium', label: 'Medium', tone: 'amber' }, { value: 'High', label: 'High', tone: 'red' },
 ];
 const SORT_OPTIONS = [
-  { value: '', label: 'Default order' }, { value: 'DueDate', label: 'Due date' }, { value: 'Priority', label: 'Priority' },
-  { value: 'CreatedOn', label: 'Created' }, { value: 'Relevance', label: 'Relevance' },
+    { value: '', label: 'Default order' }, { value: 'DueDate', label: 'Due date' },
+    { value: 'Priority', label: 'Priority' }, { value: 'CreatedOn', label: 'Created' },
 ];
 const DIRECTION_OPTIONS = [{ value: '', label: 'Direction' }, { value: 'Asc', label: 'Ascending' }, { value: 'Desc', label: 'Descending' }];
 const PAGE_SIZE = 10;
