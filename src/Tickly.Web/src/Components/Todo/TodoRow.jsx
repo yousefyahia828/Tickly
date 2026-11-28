@@ -1,15 +1,37 @@
+import { useState } from 'react';
+import { burst } from '../../effects';
+import { dueIn, formatDate, statusLabel } from '../../utils';
 import Icon from '../Icon';
-import { formatDate, statusLabel } from '../../utils';
+import Menu from '../ui/Menu';
 
 // One todo line. Handlers are optional: only the actions you pass are shown.
-export default function TodoRow({ todo, onComplete, onReopen, onEdit, onReschedule, onDelete, compact = false }) {
+export default function TodoRow({ todo, onComplete, onReopen, onEdit, onReschedule, onDelete, compact = false, index = 0 }) {
+  const [leaving, setLeaving] = useState(false);
   const done = todo.isCompleted || todo.status === 'Completed';
+  const due = dueIn(todo.dueOnUtc);
   const toggle = done ? onReopen : onComplete;
+
+  const handleToggle = (e) => {
+    if (!toggle) return;
+    if (done) { toggle(todo); return; }
+    // Little celebration first, then the real request.
+    burst(e.currentTarget);
+    setLeaving(true);
+    setTimeout(() => { Promise.resolve(toggle(todo)).finally(() => setLeaving(false)); }, 380);
+  };
+
+  const items = [
+    onEdit && { label: 'Edit', icon: 'edit', onClick: () => onEdit(todo) },
+    onReschedule && !done && { label: 'Change due date', icon: 'calendar', onClick: () => onReschedule(todo) },
+    onDelete && { divider: true },
+    onDelete && { label: 'Delete', icon: 'trash', danger: true, onClick: () => onDelete(todo) },
+  ].filter(Boolean);
+
   return (
-    <li className={`todo-row ${done ? 'is-done' : ''}`}>
-      <button type="button" className="todo-check" disabled={!toggle} onClick={() => toggle?.(todo)}
+    <li className={`todo-row ${done ? 'is-done' : ''} ${leaving ? 'is-leaving' : ''}`} style={{ '--i': index }}>
+      <button type="button" className="todo-check" disabled={!toggle || leaving} onClick={handleToggle}
         aria-label={done ? 'Reopen todo' : 'Complete todo'} title={done ? 'Reopen' : 'Complete'}>
-        {done ? <Icon name="check" /> : null}
+        {done || leaving ? <Icon name="check" /> : null}
       </button>
       <div className="todo-main">
         <p className="todo-title">{todo.title}</p>
@@ -17,15 +39,27 @@ export default function TodoRow({ todo, onComplete, onReopen, onEdit, onReschedu
         <p className="todo-meta">
           <span className={`chip prio-${String(todo.priority).toLowerCase()}`}>{todo.priority}</span>
           <span className={`chip status-${String(todo.status).toLowerCase()}`}>{statusLabel(todo.status)}</span>
-          <span className="todo-due">{done && todo.completedOnUtc ? `Done ${formatDate(todo.completedOnUtc)}` : `Due ${formatDate(todo.dueOnUtc)}`}</span>
-          {todo.isScored === false ? <span className="todo-due">No points</span> : null}
+          {todo.isScored === false
+            ? <span className="chip scoring unscored" title="Completing this todo earns no points"><Icon name="star" />No points</span>
+            : <span className="chip scoring scored" title="Completing this todo on time earns points"><Icon name="star" />Scored</span>}
         </p>
+        {!compact && (
+        <div className="todo-dates">
+          {todo.createdOnUtc ? <span className="date-item"><Icon name="calendar" /><b>Created</b> {formatDate(todo.createdOnUtc)}</span> : null}
+          {done ? (
+            todo.completedOnUtc ? <span className="date-item tone-green"><Icon name="check" /><b>Done</b> {formatDate(todo.completedOnUtc)}</span> : null
+          ) : (
+            <span className={`date-item due ${due.late ? 'tone-red' : due.soon ? 'tone-amber' : ''}`}><Icon name="clock" /><b>Due</b> {formatDate(todo.dueOnUtc)} <em>{due.text}</em></span>
+          )}
+          {done ? <span className="date-item"><Icon name="clock" /><b>Was due</b> {formatDate(todo.dueOnUtc)}</span> : null}
+        </div>
+        )}
       </div>
-      <div className="todo-actions">
-        {onEdit && <button type="button" className="icon-btn" title="Edit" aria-label="Edit" onClick={() => onEdit(todo)}><Icon name="edit" /></button>}
-        {onReschedule && !done && <button type="button" className="icon-btn" title="Change due date" aria-label="Change due date" onClick={() => onReschedule(todo)}><Icon name="calendar" /></button>}
-        {onDelete && <button type="button" className="icon-btn danger" title="Delete" aria-label="Delete" onClick={() => onDelete(todo)}><Icon name="trash" /></button>}
-      </div>
+      {items.length > 0 && (
+        <div className="todo-actions">
+          <Menu align="end" ariaLabel={`Actions for ${todo.title}`} triggerClassName="icon-btn" trigger={<Icon name="more" />} items={items} />
+        </div>
+      )}
     </li>
   );
 }

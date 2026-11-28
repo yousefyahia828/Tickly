@@ -6,6 +6,7 @@ import { errorMessage } from '../../api/client';
 import { notify } from '../../notify';
 import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
+import CountUp from '../../Components/CountUp';
 import Icon from '../../Components/Icon';
 import TodoRow from '../../Components/Todo/TodoRow';
 import TodoModal from '../../Components/Todo/TodoModal';
@@ -37,6 +38,8 @@ function VerifyBanner() {
 }
 
 function Ring({ value, max }) {
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => { const raf = requestAnimationFrame(() => setDrawn(true)); return () => cancelAnimationFrame(raf); }, []);
   const radius = 36;
   const circ = 2 * Math.PI * radius;
   const pct = max > 0 ? Math.min(1, value / max) : 0;
@@ -44,27 +47,27 @@ function Ring({ value, max }) {
     <div className="ring" role="img" aria-label={`${value} of ${max} active todo slots used`}>
       <svg viewBox="0 0 88 88" aria-hidden="true">
         <circle className="ring-track" cx="44" cy="44" r={radius} />
-        <circle className="ring-fill" cx="44" cy="44" r={radius} strokeDasharray={`${pct * circ} ${circ}`} />
+        <circle className="ring-fill" cx="44" cy="44" r={radius} strokeDasharray={`${drawn ? pct * circ : 0} ${circ}`} />
       </svg>
-      <span className="ring-text">{value}<small>/{max}</small></span>
+      <span className="ring-text"><CountUp value={value} duration={900} /><small>/{max}</small></span>
     </div>
   );
 }
 
-function ListTile({ list, data, loading, onComplete, onReschedule }) {
+function ListTile({ list, index, data, loading, onComplete, onReschedule }) {
   const section = data?.[list.key];
   const items = section?.items ?? [];
   return (
-    <section className={`tile tile-list tone-${list.tone}`}>
+    <section className={`tile tile-list tone-${list.tone}`} style={{ '--i': index }}>
       <header className="tile-head">
         <span className="tile-icon"><Icon name={list.icon} /></span>
         <h2>{list.label}</h2>
-        <span className="tile-count">{section?.total ?? 0}</span>
+        <span className="tile-count"><CountUp value={section?.total ?? 0} duration={500} /></span>
       </header>
 
       {items.length > 0 ? (
         <ul className="todo-list">
-          {items.map((t) => <TodoRow key={t.id} todo={t} compact onComplete={onComplete} onReschedule={onReschedule} />)}
+          {items.map((t, i) => <TodoRow key={t.id} todo={t} index={i} compact onComplete={onComplete} onReschedule={onReschedule} />)}
         </ul>
       ) : (
         <>
@@ -126,34 +129,34 @@ export default function Dashboard() {
       {error && <p className="form-error" role="alert">{error}</p>}
 
       <div className="bento">
-        <section className="tile tile-stat tone-green">
+        <section className="tile tile-stat tone-green" style={{ '--i': 0 }}>
           <p className="tile-label"><Icon name="star" /> Level</p>
-          <p className="tile-big">{progress ? progress.level : '–'}</p>
+          <p className="tile-big">{progress ? <CountUp value={progress.level} /> : '–'}</p>
           <p className="muted">
             {progress ? `${progress.points} points${toNext ? ` · ${progress.pointsToNextLevel} to level ${progress.nextLevel}` : ' · top level'}` : 'Loading…'}
           </p>
         </section>
 
-        <section className="tile tile-stat tone-amber">
+        <section className="tile tile-stat tone-amber" style={{ '--i': 1 }}>
           <p className="tile-label"><Icon name="check" /> Active slots</p>
           <Ring value={progress?.activeTodos ?? 0} max={progress?.maxActiveTodos ?? 0} />
         </section>
 
-        <Link to="/notifications" className="tile tile-stat tile-link tone-neutral">
+        <Link to="/notifications" className="tile tile-stat tile-link tone-neutral" style={{ '--i': 2 }}>
           <p className="tile-label"><Icon name="bell" /> Unread</p>
-          <p className="tile-big">{unread}</p>
+          <p className="tile-big"><CountUp value={unread} /></p>
           <p className="muted">{unread === 0 ? 'You are all caught up' : 'Open notifications'}</p>
         </Link>
 
-        <button type="button" className="tile tile-add" onClick={() => setModal({ type: 'create' })}>
+        <button type="button" className="tile tile-add" style={{ '--i': 3 }} onClick={() => setModal({ type: 'create' })}>
           <span className="tile-add-icon"><Icon name="plus" /></span>
           <span>Add a todo</span>
         </button>
       </div>
 
       <div className="bento bento-lists">
-        {LISTS.map((list) => (
-          <ListTile key={list.key} list={list} data={data} loading={loading} onComplete={complete}
+        {LISTS.map((list, i) => (
+          <ListTile key={list.key} index={i} list={list} data={data} loading={loading} onComplete={complete}
             onReschedule={(todo) => setModal({ type: 'reschedule', todo })} />
         ))}
       </div>

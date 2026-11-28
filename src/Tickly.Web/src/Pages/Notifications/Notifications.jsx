@@ -6,21 +6,15 @@ import { errorMessage } from '../../api/client';
 import { notify } from '../../notify';
 import { useAppData } from '../../context/AppDataContext';
 import Icon from '../../Components/Icon';
+import { typeMeta } from '../../notificationMeta';
 import { dueText, readNotificationBody, timeAgo } from '../../utils';
 
 const LIMIT = 20;
-const TYPES = {
-  'todo.duesoon': { icon: 'clock', label: 'Due soon', tone: 'amber' },
-  'todo.overdue': { icon: 'alert', label: 'Overdue', tone: 'red' },
-  'progress.levelup': { icon: 'star', label: 'Level up', tone: 'green' },
-};
-const FALLBACK = { icon: 'bell', label: 'Notification', tone: 'neutral' };
-
-function Tile({ n, onRead }) {
-  const meta = TYPES[n.type] ?? FALLBACK;
+function Tile({ n, onRead, index }) {
+  const meta = typeMeta(n.type);
   const { todo, text } = readNotificationBody(n);
   return (
-    <li className={`ntile tone-${meta.tone} ${n.isRead ? 'is-read' : 'unread'}`}>
+    <li className={`ntile tone-${meta.tone} ${n.isRead ? 'is-read' : 'unread'}`} style={{ '--i': index }}>
       <div className="ntile-top">
         <span className="ntile-icon"><Icon name={meta.icon} /></span>
         <span className="ntile-label">{meta.label}</span>
@@ -109,7 +103,7 @@ export default function Notifications() {
       {error && <p className="form-error" role="alert">{error}</p>}
 
       {items.length ? (
-        <ul className="notif-grid">{items.map((n) => <Tile key={n.id} n={n} onRead={markRead} />)}</ul>
+        <ul className="notif-grid">{items.map((n, i) => <Tile key={n.id} n={n} index={Math.min(i, 11)} onRead={markRead} />)}</ul>
       ) : (
         <p className="empty panel">{loading ? 'Loading…' : unreadOnly ? 'You are all caught up.' : 'No notifications yet.'}</p>
       )}

@@ -7,12 +7,25 @@ import { notify } from '../../notify';
 import { useAppData } from '../../context/AppDataContext';
 import Icon from '../../Components/Icon';
 import Modal from '../../Components/Modal';
+import Select from '../../Components/ui/Select';
 import TodoRow from '../../Components/Todo/TodoRow';
 import TodoModal from '../../Components/Todo/TodoModal';
 import DateDialog from '../../Components/Todo/DateDialog';
 
-const STATUSES = [['', 'All'], ['Active', 'Active'], ['Pending', 'Pending'], ['DueSoon', 'Due soon'], ['Overdue', 'Overdue'], ['Completed', 'Completed']];
-const SORTS = [['DueDate', 'Due date'], ['Priority', 'Priority'], ['CreatedOn', 'Created'], ['Relevance', 'Relevance']];
+const STATUS_OPTIONS = [
+  { value: '', label: 'All statuses' }, { value: 'Active', label: 'Active' },
+  { value: 'Pending', label: 'Pending', tone: 'neutral' }, { value: 'DueSoon', label: 'Due soon', tone: 'amber' },
+  { value: 'Overdue', label: 'Overdue', tone: 'red' }, { value: 'Completed', label: 'Completed', tone: 'green' },
+];
+const PRIORITY_OPTIONS = [
+  { value: '', label: 'Any priority' }, { value: 'Low', label: 'Low', tone: 'green' },
+  { value: 'Medium', label: 'Medium', tone: 'amber' }, { value: 'High', label: 'High', tone: 'red' },
+];
+const SORT_OPTIONS = [
+  { value: '', label: 'Default order' }, { value: 'DueDate', label: 'Due date' }, { value: 'Priority', label: 'Priority' },
+  { value: 'CreatedOn', label: 'Created' }, { value: 'Relevance', label: 'Relevance' },
+];
+const DIRECTION_OPTIONS = [{ value: '', label: 'Direction' }, { value: 'Asc', label: 'Ascending' }, { value: 'Desc', label: 'Descending' }];
 const PAGE_SIZE = 10;
 
 export default function Todos() {
@@ -70,19 +83,10 @@ export default function Todos() {
 
       <section className="filters">
         <input type="search" placeholder="Search todos" aria-label="Search todos" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select aria-label="Status" value={get('status')} onChange={(e) => setParam('status', e.target.value)}>
-          {STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-        <select aria-label="Priority" value={get('priority')} onChange={(e) => setParam('priority', e.target.value)}>
-          <option value="">Any priority</option><option>Low</option><option>Medium</option><option>High</option>
-        </select>
-        <select aria-label="Sort by" value={get('sortBy')} onChange={(e) => setParam('sortBy', e.target.value)}>
-          <option value="">Default order</option>
-          {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-        <select aria-label="Direction" value={get('sortDirection')} onChange={(e) => setParam('sortDirection', e.target.value)}>
-          <option value="">Direction</option><option value="Asc">Ascending</option><option value="Desc">Descending</option>
-        </select>
+        <Select label="Status" value={get('status')} onChange={(v) => setParam('status', v)} options={STATUS_OPTIONS} />
+        <Select label="Priority" value={get('priority')} onChange={(v) => setParam('priority', v)} options={PRIORITY_OPTIONS} />
+        <Select label="Sort by" value={get('sortBy')} onChange={(v) => setParam('sortBy', v)} options={SORT_OPTIONS} />
+        <Select label="Direction" value={get('sortDirection')} onChange={(v) => setParam('sortDirection', v)} options={DIRECTION_OPTIONS} />
       </section>
 
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -90,8 +94,8 @@ export default function Todos() {
       <section className="panel">
         {result?.items.length ? (
           <ul className={`todo-list ${loading ? 'is-loading' : ''}`}>
-            {result.items.map((t) => (
-              <TodoRow key={t.id} todo={t}
+            {result.items.map((t, i) => (
+              <TodoRow key={t.id} todo={t} index={i}
                 onComplete={act((todo) => todosApi.complete(todo.id), 'Todo completed')}
                 onReopen={(todo) => setModal({ type: 'reopen', todo })}
                 onEdit={(todo) => setModal({ type: 'edit', todo })}
