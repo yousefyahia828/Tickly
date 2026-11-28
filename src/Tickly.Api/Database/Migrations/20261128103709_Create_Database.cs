@@ -1,5 +1,4 @@
 ﻿using Microsoft.EntityFrameworkCore.Migrations;
-using NpgsqlTypes;
 
 #nullable disable
 
@@ -202,8 +201,7 @@ public partial class Create_Database : Migration
                 reminder_on_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                 reminder_sent_on_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                 last_overdue_reminder_on_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                overdue_reminder_count = table.Column<int>(type: "integer", nullable: false, defaultValue: 0),
-                search_vector = table.Column<NpgsqlTsVector>(type: "tsvector", nullable: true, computedColumnSql: "setweight(to_tsvector('simple', coalesce(\"title\", '')), 'A') ||\r\nsetweight(to_tsvector('simple', coalesce(\"description\", '')), 'B')", stored: true)
+                overdue_reminder_count = table.Column<int>(type: "integer", nullable: false, defaultValue: 0)
             },
             constraints: table =>
             {
@@ -333,13 +331,6 @@ public partial class Create_Database : Migration
             table: "todo_items",
             columns: new[] { "user_id", "due_on_utc" },
             filter: "is_completed = false");
-
-        migrationBuilder.CreateIndex(
-            name: "ix_todo_items_search_vector",
-            schema: "todos",
-            table: "todo_items",
-            column: "search_vector")
-            .Annotation("Npgsql:IndexMethod", "GIN");
 
         migrationBuilder.CreateIndex(
             name: "ix_user_progress_user_id",

@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using NpgsqlTypes;
 using Tickly.Api.Database;
 
 #nullable disable
@@ -13,7 +12,7 @@ using Tickly.Api.Database;
 namespace Tickly.Api.Database.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261121200650_Add_Quartz_Schema")]
+    [Migration("20261128103755_Add_Quartz_Schema")]
     partial class Add_Quartz_Schema
     {
         /// <inheritdoc />
@@ -283,12 +282,6 @@ namespace Tickly.Api.Database.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("reminder_sent_on_utc");
 
-                    b.Property<NpgsqlTsVector>("SearchVector")
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("tsvector")
-                        .HasColumnName("search_vector")
-                        .HasComputedColumnSql("setweight(to_tsvector('simple', coalesce(\"title\", '')), 'A') ||\r\nsetweight(to_tsvector('simple', coalesce(\"description\", '')), 'B')", true);
-
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -301,11 +294,6 @@ namespace Tickly.Api.Database.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_todo_items");
-
-                    b.HasIndex("SearchVector")
-                        .HasDatabaseName("ix_todo_items_search_vector");
-
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchVector"), "GIN");
 
                     b.HasIndex("UserId", "DueOnUtc")
                         .HasDatabaseName("ix_todo_items_due_active")
