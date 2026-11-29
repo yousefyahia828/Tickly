@@ -26,6 +26,7 @@ public static class Reschedule
 
     internal sealed class Handler(
         ApplicationDbContext dbContext,
+        ITodoModificationGuard todoModificationGuard,
         IDateTimeProvider dateTimeProvider,
         IOptions<TodoSettings> todoSettingsOptions) : ICommandHandler<Command>
     {
@@ -44,9 +45,16 @@ public static class Reschedule
                 return TodoItemErrors.NotFound(command.TodoItemId);
             }
 
-            if (todoItem.IsScored)
+            // One way back to "active": Reopen (it also checks the active-todo limit)
+            if (todoItem.IsCompleted)
             {
-                return TodoItemErrors.ScoredTodoIsLocked;
+                return TodoItemErrors.CompletedUseReopen;
+            }
+
+            if (todoItem.IsScored &&
+                await todoModificationGuard.IsLockedAsync(todoItem, cancellationToken))
+            {
+                return TodoItemErrors.LockedFor(todoItem);
             }
 
             todoItem.Reschedule(

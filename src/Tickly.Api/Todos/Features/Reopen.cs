@@ -1,6 +1,7 @@
 ﻿using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
+using Tickly.Api.Scoring;
 using Tickly.Api.Todos.Extensions;
 
 namespace Tickly.Api.Todos.Features;
@@ -28,10 +29,13 @@ public static class Reopen
 
     internal sealed class Handler(
         ApplicationDbContext dbContext,
+        ITodoModificationGuard todoModificationGuard,
         IDateTimeProvider dateTimeProvider,
-        IOptions<TodoSettings> todoSettingsOptions) : ICommandHandler<Command>
+        IOptions<TodoSettings> todoSettingsOptions,
+        IOptions<ScoringSettings> scoringSettingOptions) : ICommandHandler<Command>
     {
         private readonly TodoSettings _todoSettings = todoSettingsOptions.Value;
+        private readonly ScoringSettings _scoringSettings = scoringSettingOptions.Value;
 
         public async Task<Result> Handle(
             Command command,
@@ -46,14 +50,31 @@ public static class Reopen
                 return TodoItemErrors.NotFound(command.TodoItemId);
             }
 
-            if (todoItem.IsScored)
-            {
-                return TodoItemErrors.ScoredTodoIsLocked;
-            }
-
             if (!todoItem.IsCompleted)
             {
                 return TodoItemErrors.NotCompleted;
+            }
+
+            if (todoItem.IsScored &&
+                await todoModificationGuard.IsLockedAsync(todoItem, cancellationToken))
+            {
+                return TodoItemErrors.LockedFor(todoItem);
+            }
+
+            var level = await dbContext.UserProgresses
+                .AsNoTracking()
+                .Where(p => p.UserId == command.UserId)
+                .Select(p => p.Level)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            var maxActive = ScoreCalculator.MaxActiveTodosFor(level, _scoringSettings.Levels);
+            var activeCount = await dbContext.TodoItems.CountAsync(
+                t => t.UserId == command.UserId && !t.IsCompleted,
+                cancellationToken);
+
+            if (activeCount >= maxActive)
+            {
+                return TodoItemErrors.LimitReached;
             }
 
             todoItem.Reopen(

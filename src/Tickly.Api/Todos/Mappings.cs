@@ -26,8 +26,7 @@ internal static class Mappings
             userId,
             todoItemId,
             request.Title,
-            request.Description,
-            request.Priority);
+            request.Description);
     }
 
     public static Reschedule.Command ToCommand(

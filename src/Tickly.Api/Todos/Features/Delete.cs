@@ -24,7 +24,7 @@ public static class Delete
             if (todoItem.IsScored &&
                 await todoModificationGuard.IsLockedAsync(todoItem, cancellationToken))
             {
-                return TodoItemErrors.ScoredTodoIsLocked;
+                return TodoItemErrors.LockedFor(todoItem);
             }
 
             dbContext.TodoItems.Remove(todoItem); ;

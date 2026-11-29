@@ -5,14 +5,13 @@ namespace Tickly.Api.Todos.Features;
 
 public static class Update
 {
-    public sealed record Request(string? Title, string? Description, int? Priority);
+    public sealed record Request(string? Title, string? Description);
 
     internal sealed record Command(
         Guid UserId,
         Guid TodoItemId,
         string? Title,
-        string? Description,
-        int? Priority) : ICommand;
+        string? Description) : ICommand;
 
     internal sealed class Validator : FailFastValidator<Command>
     {
@@ -29,11 +28,8 @@ public static class Update
     }
 
     internal sealed class Handler(
-        ApplicationDbContext dbContext,
-        ITodoModificationGuard todoModificationGuard) : ICommandHandler<Command>
+        ApplicationDbContext dbContext) : ICommandHandler<Command>
     {
-        private static readonly Priority[] Priorities = Enum.GetValues<Priority>();
-
         public async Task<Result> Handle(
             Command command,
             CancellationToken cancellationToken)
@@ -47,34 +43,13 @@ public static class Update
                 return TodoItemErrors.NotFound(command.TodoItemId);
             }
 
-            if (todoItem.IsScored &&
-                await todoModificationGuard.IsLockedAsync(todoItem, cancellationToken))
-            {
-                return TodoItemErrors.ScoredTodoIsLocked;
-            }
-
-            Priority? priority = null;
-            if (command.Priority.HasValue &&
-                IsValidPriorityIndex(command.Priority.Value))
-            {
-                priority = Priorities[command.Priority.Value];
-            }
-
-            priority ??= todoItem.Priority;
-
             todoItem.Update(
-                command.Title ?? todoItem.Title,
-                command.Description,
-                priority.Value);
+                string.IsNullOrWhiteSpace(command.Title) ? todoItem.Title : command.Title.Trim(),
+                command.Description?.Trim());
 
             await dbContext.SaveChangesAsync(cancellationToken);
 
             return Unit.Value;
-        }
-
-        private static bool IsValidPriorityIndex(int index)
-        {
-            return index >= 0 && index < Priorities.Length;
         }
     }
 
