@@ -35,6 +35,7 @@ public static class Get
         Priority? Priority,
         SortBy? SortBy,
         SortDirection SortDirection,
+        bool? IsScored,
         int Page,
         int PageSize) : IQuery<PagedResult<Response>>;
 
@@ -79,6 +80,11 @@ public static class Get
                     EF.Functions.ILike(t.Description!, $"%{query.SearchTerms}%"));
             }
 
+            if (query.IsScored is { } isScored)
+            {
+                todos = todos.Where(t => t.IsScored == isScored);
+            }
+
             todos = query.Status switch
             {
                 StatusFilter.Active => todos.Where(t => !t.IsCompleted),
@@ -94,17 +100,26 @@ public static class Get
                 todos = todos.Where(t => t.Priority == priority);
             }
 
-            var sortBy = query.SortBy ?? SortBy.DueDate;
+            // Active todos always come before completed ones, whatever the sort.
+            var ordered = todos.OrderBy(t => t.IsCompleted);
+
             var desc = query.SortDirection == SortDirection.Desc;
 
-            IOrderedQueryable<TodoItem> ordered = (sortBy, desc) switch
+            ordered = (query.SortBy, desc) switch
             {
-                (SortBy.Priority, true) => todos.OrderByDescending(PriorityRank),
-                (SortBy.Priority, false) => todos.OrderBy(PriorityRank),
-                (SortBy.CreatedOn, true) => todos.OrderByDescending(t => t.CreatedOnUtc),
-                (SortBy.CreatedOn, false) => todos.OrderBy(t => t.CreatedOnUtc),
-                (_, true) => todos.OrderByDescending(t => t.DueOnUtc),
-                _ => todos.OrderBy(t => t.DueOnUtc)
+                // Default order: active by due date (overdue first), completed by most recently completed.
+                // The direction is ignored here.
+                (null, _) => ordered
+                    .ThenBy(t => t.IsCompleted ? null : (DateTime?)t.DueOnUtc)
+                    .ThenByDescending(t => t.CompletedOnUtc),
+
+                // An explicit sort applies inside each group
+                (SortBy.Priority, true) => ordered.ThenByDescending(PriorityRank),
+                (SortBy.Priority, false) => ordered.ThenBy(PriorityRank),
+                (SortBy.CreatedOn, true) => ordered.ThenByDescending(t => t.CreatedOnUtc),
+                (SortBy.CreatedOn, false) => ordered.ThenBy(t => t.CreatedOnUtc),
+                (SortBy.DueDate, true) => ordered.ThenByDescending(t => t.DueOnUtc),
+                _ => ordered.ThenBy(t => t.DueOnUtc)
             };
 
             // Stable tie-breaker so pages never overlap or skip rows
@@ -140,6 +155,7 @@ public static class Get
                 [FromQuery] Priority? priority,
                 [FromQuery] SortBy? sortBy,
                 [FromQuery] SortDirection? sortDirection,
+                [FromQuery] bool? isScored,
                 [FromQuery] int? page,
                 [FromQuery] int? pageSize,
                 IUserContext userContext,
@@ -153,6 +169,7 @@ public static class Get
                     priority,
                     sortBy,
                     sortDirection ?? SortDirection.Asc,
+                    isScored,
                     page ?? 1,
                     pageSize ?? 10);
 
