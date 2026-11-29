@@ -4,7 +4,7 @@ import { fromLocalInput, toLocalInput } from '../../utils';
 import Modal from '../Modal';
 
 // Pick a due date. With optional=true an empty date is allowed (reopen keeps the old one).
-export default function DateDialog({ title, confirmLabel, initial, optional = false, onConfirm, onClose }) {
+export default function DateDialog({ title, confirmLabel, initial, optional = false, note, onConfirm, onClose }) {
   const [value, setValue] = useState(optional ? '' : toLocalInput(initial));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -19,6 +19,7 @@ export default function DateDialog({ title, confirmLabel, initial, optional = fa
   return (
     <Modal title={title} onClose={onClose} narrow>
       <form className="stack" onSubmit={submit}>
+        {note && <p className="muted">{note}</p>}
         <label className="field"><span>{optional ? 'New due date (optional)' : 'Due date'}</span>
           <input type="datetime-local" required={!optional} value={value} onChange={(e) => setValue(e.target.value)} /></label>
         {error && <p className="form-error" role="alert">{error}</p>}

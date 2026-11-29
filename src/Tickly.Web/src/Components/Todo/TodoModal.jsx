@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
-import { PRIORITIES, priorityToInt, todosApi } from '../../api';
+import { PRIORITY_OPTIONS, priorityToInt, todosApi } from '../../api';
 import { errorMessage } from '../../api/client';
 import useFormErrors from '../../hooks/useFormErrors';
 import FormField from '../Form/FormField';
@@ -11,7 +11,8 @@ import Select from '../ui/Select';
 
 const KNOWN_FIELDS = ['title', 'description', 'dueOnUtc'];
 
-// Create (todo = null) or edit. Due date is changed through the separate reschedule action.
+// Create (todo = null) or edit. When editing, only title and description change here:
+// due date and priority decide the points, so they have their own actions.
 export default function TodoModal({ todo, onClose, onSaved }) {
   const editing = Boolean(todo);
   const [form, setForm] = useState({ title: '', description: '', priority: 'Medium', due: toLocalInput(), isScored: true });
@@ -23,7 +24,7 @@ export default function TodoModal({ todo, onClose, onSaved }) {
   useEffect(() => {
     if (!editing) return;
     todosApi.get(todo.id)
-      .then((t) => setForm((f) => ({ ...f, title: t.title, description: t.description ?? '', priority: t.priority })))
+      .then((t) => setForm((f) => ({ ...f, title: t.title, description: t.description ?? '' })))
       .catch((e) => setLoadError(errorMessage(e)))
       .finally(() => setLoading(false));
   }, [editing, todo]);
@@ -37,9 +38,9 @@ export default function TodoModal({ todo, onClose, onSaved }) {
     e.preventDefault();
     setBusy(true); clear(); setLoadError('');
     try {
-      const base = { title: form.title.trim(), description: form.description.trim(), priority: priorityToInt(form.priority) };
+      const base = { title: form.title.trim(), description: form.description.trim() };
       if (editing) await todosApi.update(todo.id, base);
-      else await todosApi.create({ ...base, dueOnUtc: fromLocalInput(form.due), isScored: form.isScored });
+      else await todosApi.create({ ...base, priority: priorityToInt(form.priority), dueOnUtc: fromLocalInput(form.due), isScored: form.isScored });
       toast.success(editing ? 'Todo updated' : 'Todo created');
       onSaved();
     } catch (err) {
@@ -57,17 +58,16 @@ export default function TodoModal({ todo, onClose, onSaved }) {
         <FormField id="description" label="Description" error={fields.description}>
           <textarea {...controlProps('description', fields.description)} rows="3" value={form.description} onChange={set('description')} disabled={loading} />
         </FormField>
-        <div className="field-row">
-          <div className="field"><span>Priority</span>
-            <Select label="Priority" value={form.priority} onChange={(v) => setForm((f) => ({ ...f, priority: v }))}
-              options={[{ value: 'Low', label: 'Low', tone: 'green' }, { value: 'Medium', label: 'Medium', tone: 'amber' }, { value: 'High', label: 'High', tone: 'red' }]} />
-          </div>
-          {!editing && (
+        {!editing && (
+          <div className="field-row">
+            <div className="field"><span>Priority</span>
+              <Select label="Priority" value={form.priority} onChange={(v) => setForm((f) => ({ ...f, priority: v }))} options={PRIORITY_OPTIONS} />
+            </div>
             <FormField id="due" label="Due" error={fields.dueOnUtc}>
               <input {...controlProps('due', fields.dueOnUtc)} required type="datetime-local" value={form.due} onChange={set('due', 'dueOnUtc')} />
             </FormField>
-          )}
-        </div>
+          </div>
+        )}
         {!editing && (
           <label className="check-row"><input type="checkbox" checked={form.isScored} onChange={set('isScored')} />
             <span>Earn points for this todo</span></label>

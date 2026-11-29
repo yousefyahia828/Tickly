@@ -5,7 +5,7 @@ import Icon from '../Icon';
 import Menu from '../ui/Menu';
 
 // One todo line. Handlers are optional: only the actions you pass are shown.
-export default function TodoRow({ todo, onComplete, onReopen, onEdit, onReschedule, onDelete, compact = false, index = 0 }) {
+export default function TodoRow({ todo, onComplete, onReopen, onEdit, onChangePriority, onReschedule, onDelete, compact = false, index = 0 }) {
   const [leaving, setLeaving] = useState(false);
   const done = todo.isCompleted || todo.status === 'Completed';
   const due = dueIn(todo.dueOnUtc);
@@ -20,9 +20,13 @@ export default function TodoRow({ todo, onComplete, onReopen, onEdit, onReschedu
     setTimeout(() => { Promise.resolve(toggle(todo)).finally(() => setLeaving(false)); }, 380);
   };
 
+  // The API rejects due-date and priority changes on an active scored todo (they decide its points), so don't offer them.
+  const locked = todo.isScored !== false && !done;
+
   const items = [
     onEdit && { label: 'Edit', icon: 'edit', onClick: () => onEdit(todo) },
-    onReschedule && !done && { label: 'Change due date', icon: 'calendar', onClick: () => onReschedule(todo) },
+    onChangePriority && !locked && { label: 'Change priority', icon: 'alert', onClick: () => onChangePriority(todo) },
+    onReschedule && !done && !locked && { label: 'Change due date', icon: 'calendar', onClick: () => onReschedule(todo) },
     onDelete && { divider: true },
     onDelete && { label: 'Delete', icon: 'trash', danger: true, onClick: () => onDelete(todo) },
   ].filter(Boolean);

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { todosApi } from '../../api';
+import { priorityToInt, todosApi } from '../../api';
 import { errorMessage } from '../../api/client';
 import { notify } from '../../notify';
 import { useAppData } from '../../context/AppDataContext';
@@ -11,6 +11,7 @@ import Select from '../../Components/ui/Select';
 import TodoRow from '../../Components/Todo/TodoRow';
 import TodoModal from '../../Components/Todo/TodoModal';
 import DateDialog from '../../Components/Todo/DateDialog';
+import PriorityDialog from '../../Components/Todo/PriorityDialog';
 
 const STATUS_OPTIONS = [
   { value: '', label: 'All statuses' }, { value: 'Active', label: 'Active' },
@@ -99,6 +100,7 @@ export default function Todos() {
                 onComplete={act((todo) => todosApi.complete(todo.id), 'Todo completed')}
                 onReopen={(todo) => setModal({ type: 'reopen', todo })}
                 onEdit={(todo) => setModal({ type: 'edit', todo })}
+                onChangePriority={(todo) => setModal({ type: 'priority', todo })}
                 onReschedule={(todo) => setModal({ type: 'reschedule', todo })}
                 onDelete={(todo) => setModal({ type: 'delete', todo })} />
             ))}
@@ -121,8 +123,13 @@ export default function Todos() {
         <DateDialog title="Change due date" confirmLabel="Save date" initial={modal.todo.dueOnUtc} onClose={() => setModal(null)}
           onConfirm={async (iso) => { await todosApi.reschedule(modal.todo.id, iso); toast.success('Due date updated'); refresh(); }} />
       )}
+      {modal?.type === 'priority' && (
+        <PriorityDialog todo={modal.todo} onClose={() => setModal(null)}
+          onConfirm={async (priority) => { await todosApi.changePriority(modal.todo.id, priorityToInt(priority)); toast.success('Priority updated'); refresh(); }} />
+      )}
       {modal?.type === 'reopen' && (
         <DateDialog title="Reopen todo" confirmLabel="Reopen" optional onClose={() => setModal(null)}
+          note={modal.todo.isScored !== false ? 'This todo already earned its points. Reopening it does not change them, and it will not earn points again.' : undefined}
           onConfirm={async (iso) => { await todosApi.reopen(modal.todo.id, iso); toast.success('Todo reopened'); refresh(); }} />
       )}
       {modal?.type === 'delete' && (
