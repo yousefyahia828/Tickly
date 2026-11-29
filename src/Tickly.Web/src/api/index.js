@@ -47,6 +47,7 @@ export const todosApi = {
   complete: (id) => api.post(`/todos/${id}/complete`),
   reopen: (id, dueOnUtc = null) => api.post(`/todos/${id}/reopen`, { dueOnUtc }),
   reschedule: (id, dueOnUtc) => api.put(`/todos/${id}/due-date`, { dueOnUtc }),
+  clearCompleted: () => api.post('/todos/clear-completed').then(data),
 };
 
 export const progressApi = { get: () => api.get('/progress').then(data) };

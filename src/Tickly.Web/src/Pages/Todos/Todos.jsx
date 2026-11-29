@@ -77,6 +77,15 @@ export default function Todos() {
     try { await fn(todo); toast.success(okMessage); refresh(); } catch (e) { notify.error(e); }
   };
   const page = result?.page ?? 1;
+  const clearCompleted = async () => {
+    try {
+      const { deletedCount, skippedCount } = await todosApi.clearCompleted();
+      const pending = skippedCount > 0 ? `${skippedCount} still being scored, try again in a moment` : '';
+      if (deletedCount > 0) toast.success(`${deletedCount === 1 ? '1 completed todo' : `${deletedCount} completed todos`} deleted${pending ? ` · ${pending}` : ''}`);
+      else toast.info(pending || 'There are no completed todos to clear');
+      refresh();
+    } catch (e) { setModal(null); notify.error(e); }
+  };
   // Completed todos are listed after the active ones: label the place where they start.
   const isDone = (t) => t.isCompleted || t.status === 'Completed';
   const showCompletedDivider = (t, i) => isDone(t) && (i === 0 ? get('status') !== 'Completed' : !isDone(result.items[i - 1]));
@@ -85,7 +94,10 @@ export default function Todos() {
     <>
       <div className="page-head">
         <h1>Todos</h1>
-        <button type="button" className="btn primary" onClick={() => setModal({ type: 'create' })}><Icon name="plus" /> New todo</button>
+        <div className="ntile-actions">
+          <button type="button" className="btn" onClick={() => setModal({ type: 'clear-completed' })}>Clear completed</button>
+          <button type="button" className="btn primary" onClick={() => setModal({ type: 'create' })}><Icon name="plus" /> New todo</button>
+        </div>
       </div>
 
       <section className="filters">
@@ -141,6 +153,15 @@ export default function Todos() {
         <DateDialog title="Reopen todo" confirmLabel="Reopen" optional onClose={() => setModal(null)}
           note={modal.todo.isScored !== false ? 'This todo already earned its points. Reopening it does not change them, and it will not earn points again.' : undefined}
           onConfirm={async (iso) => { await todosApi.reopen(modal.todo.id, iso); toast.success('Todo reopened'); refresh(); }} />
+      )}
+      {modal?.type === 'clear-completed' && (
+        <Modal title="Clear completed todos" onClose={() => setModal(null)} narrow>
+          <p className="muted">Every completed todo will be permanently deleted. Points you have earned stay. This can’t be undone.</p>
+          <div className="modal-actions">
+            <button type="button" className="btn ghost" onClick={() => setModal(null)}>Keep them</button>
+            <button type="button" className="btn danger" onClick={clearCompleted}>Delete completed</button>
+          </div>
+        </Modal>
       )}
       {modal?.type === 'delete' && (
         <Modal title="Delete todo" onClose={() => setModal(null)} narrow>

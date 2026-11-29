@@ -260,6 +260,12 @@ const routes = [
     return ok({ items: list.slice((page - 1) * pageSize, page * pageSize).map(toTodo), page, pageSize, totalCount: list.length, hasNextPage: page * pageSize < list.length, hasPreviousPage: page > 1 });
   }],
   ['get', /^\/todos\/([^/]+)$/, ({ config, match }) => ok(toTodo(owned(currentUser(config), match[1])))],
+  ['post', /^\/todos\/clear-completed$/, ({ config }) => {
+    const user = currentUser(config);
+    const done = getDb().todos.filter((t) => t.userId === user.id && t.completedOnUtc);
+    getDb().todos = getDb().todos.filter((t) => !done.includes(t)); save();
+    return ok({ deletedCount: done.length, skippedCount: 0 });
+  }],
   ['post', /^\/todos\/create$/, ({ config, body }) => {
     const user = currentUser(config);
     required(body.title?.trim(), 'title', 'Title is required.');
