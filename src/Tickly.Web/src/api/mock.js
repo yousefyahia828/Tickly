@@ -335,6 +335,19 @@ const routes = [
     const end = start + limit;
     return ok({ items: list.slice(start, end).map(toNotification), nextCursor: end < list.length ? String(end) : null });
   }],
+  ['post', /^\/notifications\/clear$/, ({ config }) => {
+    const user = currentUser(config);
+    const mine = getDb().notifications.filter((n) => n.userId === user.id);
+    getDb().notifications = getDb().notifications.filter((n) => n.userId !== user.id); save();
+    return ok({ clearedCount: mine.length });
+  }],
+  ['delete', /^\/notifications\/([^/]+)$/, ({ config, match }) => {
+    const user = currentUser(config);
+    const n = getDb().notifications.find((x) => x.id === match[1] && x.userId === user.id);
+    if (!n) throw new Fail(404, 'Notification not found', 'This notification does not exist.');
+    getDb().notifications = getDb().notifications.filter((x) => x !== n); save();
+    return none();
+  }],
   ['post', /^\/notifications\/read-all$/, ({ config }) => {
     const user = currentUser(config);
     const unread = getDb().notifications.filter((n) => n.userId === user.id && !n.isRead);

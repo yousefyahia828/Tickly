@@ -56,4 +56,6 @@ export const notificationsApi = {
   unreadCount: () => api.get('/notifications/unread-count').then(data),
   read: (id) => api.post(`/notifications/${id}/read`),
   readAll: () => api.post('/notifications/read-all').then(data),
+  dismiss: (id) => api.delete(`/notifications/${id}`),
+  clear: () => api.post('/notifications/clear').then(data),
 };
