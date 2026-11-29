@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { priorityToInt, todosApi } from '../../api';
@@ -27,6 +27,9 @@ const SORT_OPTIONS = [
     { value: 'Priority', label: 'Priority' }, { value: 'CreatedOn', label: 'Created' },
 ];
 const DIRECTION_OPTIONS = [{ value: '', label: 'Direction' }, { value: 'Asc', label: 'Ascending' }, { value: 'Desc', label: 'Descending' }];
+const SCORING_OPTIONS = [
+  { value: '', label: 'All todos' }, { value: 'true', label: 'Scored', tone: 'green' }, { value: 'false', label: 'No points', tone: 'neutral' },
+];
 const PAGE_SIZE = 10;
 
 export default function Todos() {
@@ -60,7 +63,7 @@ export default function Todos() {
     setLoading(true);
     const p = new URLSearchParams(query);
     todosApi.list({
-      searchTerms: p.get('searchTerms') ?? '', status: p.get('status') ?? '', priority: p.get('priority') ?? '',
+      searchTerms: p.get('searchTerms') ?? '', status: p.get('status') ?? '', priority: p.get('priority') ?? '', isScored: p.get('isScored') ?? '',
       sortBy: p.get('sortBy') ?? '', sortDirection: p.get('sortDirection') ?? '',
       page: p.get('page') ?? 1, pageSize: PAGE_SIZE,
     }).then((r) => { setResult(r); setError(''); })
@@ -74,6 +77,9 @@ export default function Todos() {
     try { await fn(todo); toast.success(okMessage); refresh(); } catch (e) { notify.error(e); }
   };
   const page = result?.page ?? 1;
+  // Completed todos are listed after the active ones: label the place where they start.
+  const isDone = (t) => t.isCompleted || t.status === 'Completed';
+  const showCompletedDivider = (t, i) => isDone(t) && (i === 0 ? get('status') !== 'Completed' : !isDone(result.items[i - 1]));
 
   return (
     <>
@@ -86,8 +92,9 @@ export default function Todos() {
         <input type="search" placeholder="Search todos" aria-label="Search todos" value={q} onChange={(e) => setQ(e.target.value)} />
         <Select label="Status" value={get('status')} onChange={(v) => setParam('status', v)} options={STATUS_OPTIONS} />
         <Select label="Priority" value={get('priority')} onChange={(v) => setParam('priority', v)} options={PRIORITY_OPTIONS} />
-        <Select label="Sort by" value={get('sortBy')} onChange={(v) => setParam('sortBy', v)} options={SORT_OPTIONS} />
-        <Select label="Direction" value={get('sortDirection')} onChange={(v) => setParam('sortDirection', v)} options={DIRECTION_OPTIONS} />
+        <Select label="Scoring" value={get('isScored')} onChange={(v) => setParam('isScored', v)} options={SCORING_OPTIONS} />
+        <Select label="Sort by" value={get('sortBy')} onChange={(v) => { setParam('sortBy', v); if (!v) setParam('sortDirection', ''); }} options={SORT_OPTIONS} />
+        {get('sortBy') && <Select label="Direction" value={get('sortDirection')} onChange={(v) => setParam('sortDirection', v)} options={DIRECTION_OPTIONS} />}
       </section>
 
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -96,13 +103,16 @@ export default function Todos() {
         {result?.items.length ? (
           <ul className={`todo-list ${loading ? 'is-loading' : ''}`}>
             {result.items.map((t, i) => (
-              <TodoRow key={t.id} todo={t} index={i}
+              <Fragment key={t.id}>
+              {showCompletedDivider(t, i) && <li className="todo-divider" aria-hidden="true">Completed</li>}
+              <TodoRow todo={t} index={i}
                 onComplete={act((todo) => todosApi.complete(todo.id), 'Todo completed')}
                 onReopen={(todo) => setModal({ type: 'reopen', todo })}
                 onEdit={(todo) => setModal({ type: 'edit', todo })}
                 onChangePriority={(todo) => setModal({ type: 'priority', todo })}
                 onReschedule={(todo) => setModal({ type: 'reschedule', todo })}
                 onDelete={(todo) => setModal({ type: 'delete', todo })} />
+              </Fragment>
             ))}
           </ul>
         ) : (

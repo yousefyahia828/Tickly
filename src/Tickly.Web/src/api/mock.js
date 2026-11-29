@@ -247,9 +247,14 @@ const routes = [
     if (q) list = list.filter((t) => `${t.title} ${t.description}`.toLowerCase().includes(q));
     if (params.status) list = list.filter((t) => (params.status === 'Active' ? !t.completedOnUtc : statusOf(t) === params.status));
     if (params.priority) list = list.filter((t) => t.priority === params.priority);
+    if (params.isScored === true || params.isScored === 'true') list = list.filter((t) => t.isScored !== false);
+    if (params.isScored === false || params.isScored === 'false') list = list.filter((t) => t.isScored === false);
     const dir = params.sortDirection === 'Desc' ? -1 : 1;
     const key = { Priority: (t) => PRIORITIES.indexOf(t.priority), CreatedOn: (t) => new Date(t.createdOnUtc).getTime() }[params.sortBy] ?? ((t) => new Date(t.dueOnUtc).getTime());
-    list.sort((a, b) => (Boolean(a.completedOnUtc) - Boolean(b.completedOnUtc)) || (key(a) - key(b)) * dir);
+    // Same rules as the API: active first. Default order = active by due date, completed by most recently completed.
+    list.sort((a, b) => (Boolean(a.completedOnUtc) - Boolean(b.completedOnUtc))
+      || (params.sortBy ? (key(a) - key(b)) * dir
+        : a.completedOnUtc ? new Date(b.completedOnUtc) - new Date(a.completedOnUtc) : new Date(a.dueOnUtc) - new Date(b.dueOnUtc)));
     const pageSize = Number(params.pageSize) || 10;
     const page = Math.max(1, Number(params.page) || 1);
     return ok({ items: list.slice((page - 1) * pageSize, page * pageSize).map(toTodo), page, pageSize, totalCount: list.length, hasNextPage: page * pageSize < list.length, hasPreviousPage: page > 1 });
