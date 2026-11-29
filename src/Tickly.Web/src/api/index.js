@@ -5,6 +5,11 @@ const data = (res) => res.data;
 // Priority is sent as an int and returned as a string. Order assumed from the API enum (Low, Medium, High).
 export const PRIORITIES = ['Low', 'Medium', 'High'];
 export const priorityToInt = (name) => Math.max(0, PRIORITIES.indexOf(name));
+export const PRIORITY_OPTIONS = [
+  { value: 'Low', label: 'Low', tone: 'green' },
+  { value: 'Medium', label: 'Medium', tone: 'amber' },
+  { value: 'High', label: 'High', tone: 'red' },
+];
 
 // ChangePassword.Request.RevokeOtherSessions on the API (camelCased by System.Text.Json).
 export const REVOKE_OTHER_SESSIONS_FIELD = 'revokeOtherSessions';
@@ -37,6 +42,7 @@ export const todosApi = {
   get: (id) => api.get(`/todos/${id}`).then(data),
   create: (body) => api.post('/todos/create', body).then(data),
   update: (id, body) => api.put(`/todos/${id}`, body),
+  changePriority: (id, priority) => api.put(`/todos/${id}/priority`, { priority }),
   remove: (id) => api.delete(`/todos/${id}`),
   complete: (id) => api.post(`/todos/${id}/complete`),
   reopen: (id, dueOnUtc = null) => api.post(`/todos/${id}/reopen`, { dueOnUtc }),

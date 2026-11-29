@@ -267,14 +267,22 @@ const routes = [
   ['put', /^\/todos\/([^/]+)\/due-date$/, ({ config, match, body }) => {
     const t = owned(currentUser(config), match[1]);
     required(body.dueOnUtc, 'dueOnUtc', 'Due date is required.');
+    if (t.completedOnUtc) throw new Fail(409, 'Todo.CompletedUseReopen', 'This todo is completed. Reopen it to give it a new due date.');
+    if (t.isScored) throw new Fail(403, 'Todo.ScoredTodoIsLocked', 'This scored todo is locked until it is completed and its points are recorded.');
     t.dueOnUtc = body.dueOnUtc; save();
+    return none();
+  }],
+  ['put', /^\/todos\/([^/]+)\/priority$/, ({ config, match, body }) => {
+    const t = owned(currentUser(config), match[1]);
+    required(body.priority >= 0 && body.priority < PRIORITIES.length, 'priority', 'Priority is not valid');
+    if (t.isScored && !t.completedOnUtc) throw new Fail(403, 'Todo.ScoredTodoIsLocked', 'This scored todo is locked until it is completed and its points are recorded.');
+    t.priority = PRIORITIES[body.priority]; save();
     return none();
   }],
   ['put', /^\/todos\/([^/]+)$/, ({ config, match, body }) => {
     const t = owned(currentUser(config), match[1]);
     if (body.title != null) { required(body.title.trim(), 'title', 'Title is required.'); t.title = body.title.trim(); }
     if (body.description != null) t.description = body.description;
-    if (body.priority != null) t.priority = PRIORITIES[body.priority] ?? t.priority;
     save();
     return none();
   }],
