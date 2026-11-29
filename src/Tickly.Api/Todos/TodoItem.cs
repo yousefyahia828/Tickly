@@ -16,7 +16,8 @@ public sealed class TodoItem : Entity
     public DateTime? CompletedOnUtc { get; private set; }
     public TimeSpan DueWindow { get; private set; }
 
-    // Scored todos are locked: no edits, no reschedule, no reopen, no delete.
+    // Scored todos are locked while active, and after completion until their points are recorded.
+    // Once recorded they can be reopened, re-prioritised and deleted, but never earn points twice.
     public bool IsScored { get; private init; }
 
     // Due-soon reminder (fires once)
@@ -52,10 +53,14 @@ public sealed class TodoItem : Entity
         return item;
     }
 
-    public void Update(string title, string? description, Priority priority)
+    public void Update(string title, string? description)
     {
         Title = title;
         Description = description;
+    }
+
+    public void ChangePriority(Priority priority)
+    {
         Priority = priority;
     }
 
@@ -69,13 +74,6 @@ public sealed class TodoItem : Entity
         ReminderOnUtc = utcNow + DueWindow * reminderThreshold;
         ReminderSentOnUtc = null;
         ResetOverdueReminders();
-
-        // Rescheduling a completed todo means "do this again"
-        if (IsCompleted)
-        {
-            IsCompleted = false;
-            CompletedOnUtc = null;
-        }
     }
 
     public void Complete(DateTime utcNow)

@@ -30,6 +30,12 @@ internal sealed class ScoreService(
             return;
         }
 
+        // Already settled (the todo was reopened and finished again): it never earns or loses points twice
+        if (await IsSettledAsync(dbContext, todo.Id, cancellationToken))
+        {
+            return;
+        }
+
         // Finishing after the due date: the overdue penalty applies exactly once,
         // whether the overdue job or this completion gets there first.
         if (completedOn > todo.DueOnUtc)
@@ -68,11 +74,25 @@ internal sealed class ScoreService(
             return;
         }
 
+        // A reopened todo that already earned its points does not get an overdue penalty on top
+        if (await IsSettledAsync(dbContext, todo.Id, cancellationToken))
+        {
+            return;
+        }
+
         await RecordAsync(
             dbContext, progressNotifier, todo, ScoreEventTypes.TodoOverdue,
             ScoreCalculator.OverduePenalty(todo, _settings),
             "Became overdue", now, cancellationToken);
     }
+
+    private static Task<bool> IsSettledAsync(
+        ApplicationDbContext dbContext,
+        Guid todoItemId,
+        CancellationToken cancellationToken) =>
+        dbContext.ScoreEvents.AnyAsync(
+            e => e.TodoItemId == todoItemId && e.Type == ScoreEventTypes.TodoCompleted,
+            cancellationToken);
 
     private async Task RecordAsync(
         ApplicationDbContext dbContext,

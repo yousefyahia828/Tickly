@@ -13,7 +13,18 @@ public static class TodoItemErrors
 
     public static readonly Error ScoredTodoIsLocked = Error.Forbidden(
         "Todo.ScoredTodoIsLocked",
-        "Scored todos are locked: they cannot be edited, rescheduled, reopened, or deleted");
+        "This scored todo is locked until it is completed and its points are recorded");
+
+    public static readonly Error PointsNotRecordedYet = Error.Conflict(
+        "Todo.PointsNotRecordedYet",
+        "The points for this todo are still being recorded. Try again in a moment");
+
+    public static readonly Error CompletedUseReopen = Error.Conflict(
+        "Todo.CompletedUseReopen",
+        "This todo is completed. Reopen it to give it a new due date");
+
+    public static Error LockedFor(TodoItem todo) =>
+        todo.IsCompleted ? PointsNotRecordedYet : ScoredTodoIsLocked;
 
     public static readonly Error LimitReached = Error.Conflict(
         "Todo.LimitReached",
