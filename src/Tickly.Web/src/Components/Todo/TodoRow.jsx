@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import useNow from '../../hooks/useNow';
 import { burst } from '../../effects';
 import { dueIn, formatDate, statusLabel } from '../../utils';
 import Icon from '../Icon';
@@ -7,8 +8,11 @@ import Menu from '../ui/Menu';
 // One todo line. Handlers are optional: only the actions you pass are shown.
 export default function TodoRow({ todo, onComplete, onReopen, onEdit, onChangePriority, onReschedule, onDelete, compact = false, index = 0 }) {
   const [leaving, setLeaving] = useState(false);
+  useNow(); // shared once-a-minute tick: the due label and the overdue state refresh without a reload
   const done = todo.isCompleted || todo.status === 'Completed';
   const due = dueIn(todo.dueOnUtc);
+  // The server flips the status when its overdue job runs; show it as soon as the due time passes.
+  const status = !done && due.late ? 'Overdue' : todo.status;
   const toggle = done ? onReopen : onComplete;
 
   const handleToggle = (e) => {
@@ -42,7 +46,7 @@ export default function TodoRow({ todo, onComplete, onReopen, onEdit, onChangePr
         {!compact && todo.description ? <p className="todo-desc">{todo.description}</p> : null}
         <p className="todo-meta">
           <span className={`chip prio-${String(todo.priority).toLowerCase()}`}>{todo.priority}</span>
-          <span className={`chip status-${String(todo.status).toLowerCase()}`}>{statusLabel(todo.status)}</span>
+          <span className={`chip status-${String(status).toLowerCase()}`}>{statusLabel(status)}</span>
           {todo.isScored === false
             ? <span className="chip scoring unscored" title="Completing this todo earns no points"><Icon name="star" />No points</span>
             : <span className="chip scoring scored" title="Completing this todo on time earns points"><Icon name="star" />Scored</span>}
