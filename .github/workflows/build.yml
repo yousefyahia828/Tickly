@@ -11,7 +11,7 @@ env:
     NODE_VERSION: "22.x"
 
 jobs:
-    build:
+    backend-build:
         runs-on: ubuntu-latest
 
         steps:
