@@ -53,9 +53,9 @@ public static class UserErrors
                 "This email address has already been verified.");
 
     public static readonly Error InvalidPassword =
-            Error.Failure(
+            Error.Forbidden(
                 "Users.InvalidPassword",
-                "The current password is incorrect.");
+                "The provided password is incorrect.");
 
     public static readonly Error SameUsername =
             Error.Conflict(
