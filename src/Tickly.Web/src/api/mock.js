@@ -205,6 +205,19 @@ const routes = [
     save();
     return none();
   }],
+  ['post', /^\/users\/delete-account$/, ({ config, body }) => {
+    const user = currentUser(config);
+    required((body.password ?? '').length > 0, 'password', 'Password is required');
+    // Real API: Users.InvalidPassword is Error.Forbidden, so 403 with no field.
+    if (body.password !== user.password) throw new Fail(403, 'Users.InvalidPassword', 'The provided password is incorrect.');
+    const d = getDb();
+    d.users = d.users.filter((u) => u.id !== user.id);
+    d.todos = d.todos.filter((t) => t.userId !== user.id);
+    d.notifications = d.notifications.filter((n) => n.userId !== user.id);
+    ls.remove(REFRESH_KEY);
+    save();
+    return none();
+  }],
   ['post', /^\/users\/request-email-change$/, ({ config, body }) => {
     const user = currentUser(config);
     required(/^\S+@\S+\.\S+$/.test(body.newEmail ?? ''), 'newEmail', 'Enter a valid email address.');

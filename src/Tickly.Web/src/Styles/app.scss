@@ -530,3 +530,13 @@ select option { background: #161920; }
   .history-selection-bar { align-items: stretch; flex-direction: column; gap: 10px; }
   .history-selection-actions { justify-content: flex-end; }
 }
+/* ---------- danger zone / delete account ---------- */
+.danger-zone { border-color: rgba(255, 110, 110, .28); }
+.danger-zone h2 { color: #ffb4b4; }
+.danger-zone-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.danger-zone-row > div { display: flex; flex-direction: column; gap: 4px; flex: 1 1 260px; }
+.danger-zone-row p { margin: 0; font-size: .86rem; }
+.danger-callout { display: flex; gap: 12px; padding: 12px 14px; border-radius: 14px; color: #ffcaca; background: rgba(255, 90, 90, .1); border: 1px solid rgba(255, 90, 90, .3); font-size: .86rem; line-height: 1.45; }
+.danger-callout > svg { flex: none; width: 20px; height: 20px; margin-top: 2px; color: #ff9b9b; }
+.danger-callout p { margin: 4px 0 0; }
+.danger-callout ul { margin: 6px 0 0; padding-left: 18px; }

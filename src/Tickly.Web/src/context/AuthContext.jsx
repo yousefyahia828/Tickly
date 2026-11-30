@@ -54,9 +54,19 @@ export function AuthProvider({ children }) {
     toast.info('You are signed out');
   }, []);
 
+  // Deletes the account for good (the API cascades every related row), then drops the local session.
+  // The delete endpoint does not clear the refresh cookie, so call logout to get rid of it.
+  const deleteAccount = useCallback(async (password) => {
+    await usersApi.deleteAccount(password);
+    try { await authApi.logout(); } catch { /* the refresh token is already gone with the account */ }
+    tokenStore.clear();
+    setUser(null);
+    toast.success('Your account has been deleted.');
+  }, []);
+
   const value = useMemo(
-    () => ({ user, ready, login, register, logout, refreshUser: loadUser }),
-    [user, ready, login, register, logout, loadUser],
+    () => ({ user, ready, login, register, logout, deleteAccount, refreshUser: loadUser }),
+    [user, ready, login, register, logout, deleteAccount, loadUser],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

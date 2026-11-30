@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import useCooldown from '../../hooks/useCooldown';
 import Icon from '../../Components/Icon';
 import PasswordStrength from '../../Components/PasswordStrength';
+import DeleteAccountModal from '../../Components/DeleteAccountModal';
 
 // Runs an action, toasts the success text, and keeps the server's answer next to the form:
 // per-input messages in `fields`, everything else in `message`.
@@ -176,8 +177,24 @@ function EmailSection({ user, refreshUser }) {
   );
 }
 
+function DangerZone({ onDelete }) {
+  return (
+    <section className="panel stack danger-zone">
+      <h2>Danger zone</h2>
+      <div className="danger-zone-row">
+        <div>
+          <strong>Delete account</strong>
+          <p className="muted">Permanently delete your account together with all your todos, points and history. This cannot be undone.</p>
+        </div>
+        <button type="button" className="btn danger" onClick={onDelete}><Icon name="trash" /> Delete account</button>
+      </div>
+    </section>
+  );
+}
+
 export default function Profile() {
   const { user, refreshUser, logout } = useAuth();
+  const [deleting, setDeleting] = useState(false);
   return (
     <>
       <div className="page-head">
@@ -188,7 +205,9 @@ export default function Profile() {
         <NameForm user={user} refreshUser={refreshUser} />
         <EmailSection user={user} refreshUser={refreshUser} />
         <PasswordForm user={user} />
+        <DangerZone onDelete={() => setDeleting(true)} />
       </div>
+      {deleting && <DeleteAccountModal user={user} onClose={() => setDeleting(false)} />}
     </>
   );
 }
