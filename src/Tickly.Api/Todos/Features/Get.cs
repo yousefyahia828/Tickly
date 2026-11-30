@@ -36,6 +36,8 @@ public static class Get
         SortBy? SortBy,
         SortDirection SortDirection,
         bool? IsScored,
+        DateTime? DueFromUtc,
+        DateTime? DueToUtc,
         int Page,
         int PageSize) : IQuery<PagedResult<Response>>;
 
@@ -51,6 +53,8 @@ public static class Get
             RuleFor(q => q.Priority).IsInEnum().When(q => q.Priority.HasValue);
             RuleFor(q => q.SortBy).IsInEnum().When(q => q.SortBy.HasValue);
             RuleFor(q => q.SortDirection).IsInEnum();
+            RuleFor(x => x.DueFromUtc).LessThan(x => x.DueToUtc)
+                .When(x => x.DueFromUtc.HasValue && x.DueToUtc.HasValue);
         }
     }
 
@@ -83,6 +87,16 @@ public static class Get
             if (query.IsScored is { } isScored)
             {
                 todos = todos.Where(t => t.IsScored == isScored);
+            }
+
+            if (query.DueFromUtc is { } dueFromUtc)
+            {
+                todos = todos.Where(t => t.DueOnUtc >= dueFromUtc);
+            }
+
+            if (query.DueToUtc is { } dueToUtc)
+            {
+                todos = todos.Where(t => t.DueOnUtc < dueToUtc);
             }
 
             todos = query.Status switch
@@ -156,6 +170,8 @@ public static class Get
                 [FromQuery] SortBy? sortBy,
                 [FromQuery] SortDirection? sortDirection,
                 [FromQuery] bool? isScored,
+                [FromQuery] DateTime? dueFromUtc,
+                [FromQuery] DateTime? dueToUtc,
                 [FromQuery] int? page,
                 [FromQuery] int? pageSize,
                 IUserContext userContext,
@@ -170,6 +186,8 @@ public static class Get
                     sortBy,
                     sortDirection ?? SortDirection.Asc,
                     isScored,
+                    dueFromUtc?.ToUniversalTime(),
+                    dueToUtc?.ToUniversalTime(),
                     page ?? 1,
                     pageSize ?? 10);
 
