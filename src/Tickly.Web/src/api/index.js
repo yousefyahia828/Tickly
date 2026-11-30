@@ -53,6 +53,9 @@ export const todosApi = {
 export const progressApi = {
   get: () => api.get('/progress').then(data),
   history: (params) => api.get('/progress/history', { params: clean(params) }).then(data),
+  clearHistory: () => api.post('/progress/history/clear').then(data),
+  clearHistoryByDay: (date) => api.post(`/progress/history/clear-by-day/${encodeURIComponent(date)}`).then(data),
+  deleteSelectedHistory: (ids) => api.post('/progress/history/delete-selected', { ids }),
 };
 
 export const notificationsApi = {
