@@ -110,7 +110,7 @@ export default function Notifications() {
         <h1>Notifications</h1>
         <div className="ntile-actions">
           <button type="button" className="btn" onClick={markAll} disabled={unread === 0}>Mark all as read</button>
-          <button type="button" className="btn" onClick={() => setConfirmClear(true)} disabled={items.length === 0}>Clear all</button>
+          <button type="button" className="btn utility-action danger-action" onClick={() => setConfirmClear(true)} disabled={items.length === 0}><Icon name="trash" /><span>Clear notifications</span></button>
         </div>
       </div>
 

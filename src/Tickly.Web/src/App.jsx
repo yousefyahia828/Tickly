@@ -10,6 +10,7 @@ import Home from './Pages/Home/Home';
 import Dashboard from './Pages/Dashboard/Dashboard';
 import Todos from './Pages/Todos/Todos';
 import Notifications from './Pages/Notifications/Notifications';
+import History from './Pages/History/History';
 import Profile from './Pages/Profile/Profile';
 import ResetPassword from './Pages/Public/ResetPassword';
 import InvalidLink from './Pages/Public/InvalidLink';
@@ -30,6 +31,7 @@ function App() {
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/todos" element={<Todos />} />
               <Route path="/notifications" element={<Notifications />} />
+              <Route path="/history" element={<History />} />
               <Route path="/profile" element={<Profile />} />
             </Route>
           </Route>

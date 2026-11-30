@@ -451,3 +451,51 @@ select option { background: #161920; }
   .aurora i, .page > *, .bento > *, .sections > *, .notif-grid > *, .todo-row, .ntile.unread, .popover, .modal, .modal-backdrop, .badge, .bell-btn.ring svg, .delta, .banner { animation: none !important; }
   .tile-list:hover, .tile-stat:hover, .btn:hover:not(:disabled) { transform: none; }
 }
+
+
+/* ---------- history and deliberate bulk actions ---------- */
+.utility-action { min-height: 42px; padding: 9px 14px; gap: 9px; border-radius: 13px; font-size: .86rem; background: color-mix(in srgb, var(--input-bg) 82%, transparent); transition: transform .18s, border-color .18s, background .18s, box-shadow .18s; }
+.utility-action svg { width: 16px; height: 16px; }
+.utility-action:hover:not(:disabled) { transform: translateY(-1px); }
+.danger-action { color: #ffaaaa; border-color: rgba(255, 125, 125, .2); background: rgba(255, 100, 100, .07); }
+.danger-action:hover:not(:disabled) { color: #ffd0d0; border-color: rgba(255, 125, 125, .48); background: rgba(255, 100, 100, .13); box-shadow: 0 7px 22px rgba(180, 45, 45, .12); }
+.history-head { align-items: center; }
+.history-head > div:first-child { display: flex; flex-direction: column; gap: 5px; }
+.eyebrow { color: var(--lamp-accent); font-size: .68rem; font-weight: 800; letter-spacing: .16em; }
+.history-total { display: flex; align-items: center; gap: 11px; padding: 11px 16px; border: 1px solid var(--card-border); border-radius: 16px; background: var(--card-bg); }
+.history-total-icon, .history-empty-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; color: var(--lamp-accent); background: var(--lamp-focus-glow); }
+.history-total-icon svg { width: 19px; height: 19px; }
+.history-total span:last-child { display: flex; flex-direction: column; gap: 1px; }
+.history-total strong { font-size: 1.15rem; line-height: 1.1; }
+.history-total small { color: var(--text-muted); font-size: .72rem; }
+.history-feed { display: flex; flex-direction: column; gap: 24px; }
+.history-day { display: flex; flex-direction: column; gap: 10px; }
+.history-day > h2 { color: var(--text-muted); font-size: .78rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
+.history-list { overflow: hidden; border: 1px solid var(--card-border); border-radius: 18px; background: var(--card-bg); backdrop-filter: blur(16px); }
+.history-entry { display: flex; align-items: center; gap: 14px; padding: 15px 18px; border-top: 1px solid var(--card-border); }
+.history-entry:first-child { border-top: 0; }
+.history-entry-icon { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; color: #6fdc9b; background: rgba(111, 220, 155, .12); }
+.history-entry-icon svg { width: 18px; height: 18px; }
+.history-entry.deducted .history-entry-icon { color: #ffad72; background: rgba(255, 173, 114, .12); }
+.history-entry-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.history-entry-main strong { font-size: .9rem; font-weight: 700; overflow-wrap: anywhere; }
+.history-todo { color: var(--text-muted); font-size: .82rem; overflow-wrap: anywhere; }
+.history-entry time { color: var(--text-dim); font-size: .74rem; margin-top: 2px; }
+.history-points { color: #6fdc9b; font-weight: 800; font-size: 1rem; white-space: nowrap; }
+.history-entry.deducted .history-points { color: #ffad72; }
+.history-points small { font-size: .68rem; font-weight: 650; }
+.history-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 48px 24px; }
+.history-empty-icon { width: 56px; height: 56px; border-radius: 17px; }
+.history-empty-icon svg { width: 25px; height: 25px; }
+.history-empty h2 { font-size: 1.1rem; }
+.history-empty p { max-width: 360px; line-height: 1.55; }
+.history-empty .btn { margin-top: 5px; }
+.history-empty .btn svg { width: 15px; height: 15px; }
+@media (max-width: 620px) {
+  .history-head { align-items: flex-start; }
+  .history-total { padding: 8px 11px; }
+  .history-entry { gap: 10px; padding: 13px 12px; }
+  .history-entry-icon { width: 34px; height: 34px; }
+  .history-points { font-size: .9rem; }
+  .utility-action { padding-inline: 11px; }
+}

@@ -133,7 +133,7 @@ export default function Todos() {
       <div className="page-head">
         <h1>Todos</h1>
         <div className="ntile-actions">
-          <button type="button" className="btn" onClick={() => setModal({ type: 'clear-completed' })}>Clear completed</button>
+          <button type="button" className="btn utility-action danger-action" onClick={() => setModal({ type: 'clear-completed' })}><Icon name="archive" /><span>Delete completed</span></button>
           <button type="button" className="btn primary" onClick={() => setModal({ type: 'create' })}><Icon name="plus" /> New todo</button>
         </div>
       </div>

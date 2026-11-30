@@ -50,7 +50,10 @@ export const todosApi = {
   clearCompleted: () => api.post('/todos/clear-completed').then(data),
 };
 
-export const progressApi = { get: () => api.get('/progress').then(data) };
+export const progressApi = {
+  get: () => api.get('/progress').then(data),
+  history: (params) => api.get('/progress/history', { params: clean(params) }).then(data),
+};
 
 export const notificationsApi = {
   list: (params) => api.get('/notifications', { params: clean(params) }).then(data),

@@ -25,6 +25,7 @@ function Header() {
       <nav className="nav">
         <NavLink to="/dashboard">Dashboard</NavLink>
         <NavLink to="/todos">Todos</NavLink>
+        <NavLink to="/history">History</NavLink>
       </nav>
       <div className="topbar-right">
         {progress && (
