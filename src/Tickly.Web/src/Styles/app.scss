@@ -172,6 +172,10 @@ select option { background: #161920; }
 /* ---------- todos ---------- */
 .todo-list { list-style: none; display: flex; flex-direction: column; }
 .todo-list.is-loading { opacity: 0.55; transition: opacity 0.2s; }
+.quick-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.quick-filters button { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--card-border); background: transparent; color: var(--text-dim); font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; transition: color 0.2s, border-color 0.2s, background 0.2s; }
+.quick-filters button:hover { color: var(--text-primary); border-color: var(--text-dim); }
+.quick-filters button.is-active { color: var(--lamp-accent); border-color: var(--lamp-accent); background: var(--input-bg); }
 .todo-divider { display: flex; align-items: center; gap: 10px; padding: 14px 4px 4px; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); }
 .todo-divider::after { content: ""; flex: 1; height: 1px; background: var(--card-border); }
 .todo-row { display: flex; align-items: flex-start; gap: 14px; padding: 14px 12px; border-top: 1px solid var(--card-border); }

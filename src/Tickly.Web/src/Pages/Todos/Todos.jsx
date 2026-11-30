@@ -30,6 +30,23 @@ const DIRECTION_OPTIONS = [{ value: '', label: 'Direction' }, { value: 'Asc', la
 const SCORING_OPTIONS = [
   { value: '', label: 'All todos' }, { value: 'true', label: 'Scored', tone: 'green' }, { value: 'false', label: 'No points', tone: 'neutral' },
 ];
+// "Today" and "Next 7 days" are worked out in the browser's time zone and sent to the API as a UTC range,
+// so the server never has to guess what day it is for the user. Only the name lives in the URL, which means
+// an old link still means "today" tomorrow.
+const dueRange = (name) => {
+  const from = new Date();
+  const to = new Date(from);
+  if (name === 'today') {
+    from.setHours(0, 0, 0, 0);
+    to.setTime(from.getTime());
+    to.setDate(to.getDate() + 1);
+  } else if (name === 'week') {
+    to.setDate(to.getDate() + 7);
+  } else {
+    return {};
+  }
+  return { dueFromUtc: from.toISOString(), dueToUtc: to.toISOString() };
+};
 const PAGE_SIZE = 10;
 
 export default function Todos() {
@@ -51,6 +68,18 @@ export default function Todos() {
     }, { replace: true });
   }, [setSp]);
 
+  // Several parameters in one update: two setParam calls in the same tick would both start from the same URL.
+  const setParams = useCallback((changes) => {
+    setSp((prev) => {
+      const next = new URLSearchParams(prev);
+      Object.entries(changes).forEach(([key, value]) => {
+        if (value === '' || value == null) next.delete(key); else next.set(key, value);
+      });
+      next.delete('page');
+      return next;
+    }, { replace: true });
+  }, [setSp]);
+
   // Debounce the search box into the URL.
   useEffect(() => {
     const t = setTimeout(() => { if (q !== get('searchTerms')) setParam('searchTerms', q.trim()); }, 300);
@@ -66,6 +95,7 @@ export default function Todos() {
       searchTerms: p.get('searchTerms') ?? '', status: p.get('status') ?? '', priority: p.get('priority') ?? '', isScored: p.get('isScored') ?? '',
       sortBy: p.get('sortBy') ?? '', sortDirection: p.get('sortDirection') ?? '',
       page: p.get('page') ?? 1, pageSize: PAGE_SIZE,
+      ...dueRange(p.get('due')),
     }).then((r) => { setResult(r); setError(''); })
       .catch((e) => setError(errorMessage(e)))
       .finally(() => setLoading(false));
@@ -77,6 +107,14 @@ export default function Todos() {
     try { await fn(todo); toast.success(okMessage); refresh(); } catch (e) { notify.error(e); }
   };
   const page = result?.page ?? 1;
+  // Quick filters only touch the due range and the Overdue status; other filters stay as they are.
+  const keepStatus = get('status') === 'Overdue' ? '' : get('status');
+  const quickFilters = [
+    { label: 'All', on: !get('due') && get('status') !== 'Overdue', change: { due: '', status: keepStatus } },
+    { label: 'Today', on: get('due') === 'today', change: { due: 'today', status: keepStatus } },
+    { label: 'Next 7 days', on: get('due') === 'week', change: { due: 'week', status: keepStatus } },
+    { label: 'Overdue', on: get('status') === 'Overdue', change: { due: '', status: 'Overdue' } },
+  ];
   const clearCompleted = async () => {
     try {
       const { deletedCount, skippedCount } = await todosApi.clearCompleted();
@@ -100,12 +138,18 @@ export default function Todos() {
         </div>
       </div>
 
+      <div className="quick-filters" role="group" aria-label="Quick filters">
+        {quickFilters.map((f) => (
+          <button key={f.label} type="button" className={f.on ? 'is-active' : ''} aria-pressed={f.on} onClick={() => setParams(f.change)}>{f.label}</button>
+        ))}
+      </div>
+
       <section className="filters">
         <input type="search" placeholder="Search todos" aria-label="Search todos" value={q} onChange={(e) => setQ(e.target.value)} />
         <Select label="Status" value={get('status')} onChange={(v) => setParam('status', v)} options={STATUS_OPTIONS} />
         <Select label="Priority" value={get('priority')} onChange={(v) => setParam('priority', v)} options={PRIORITY_OPTIONS} />
         <Select label="Scoring" value={get('isScored')} onChange={(v) => setParam('isScored', v)} options={SCORING_OPTIONS} />
-        <Select label="Sort by" value={get('sortBy')} onChange={(v) => { setParam('sortBy', v); if (!v) setParam('sortDirection', ''); }} options={SORT_OPTIONS} />
+        <Select label="Sort by" value={get('sortBy')} onChange={(v) => setParams(v ? { sortBy: v } : { sortBy: '', sortDirection: '' })} options={SORT_OPTIONS} />
         {get('sortBy') && <Select label="Direction" value={get('sortDirection')} onChange={(v) => setParam('sortDirection', v)} options={DIRECTION_OPTIONS} />}
       </section>
 

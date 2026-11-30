@@ -247,6 +247,8 @@ const routes = [
     if (q) list = list.filter((t) => `${t.title} ${t.description}`.toLowerCase().includes(q));
     if (params.status) list = list.filter((t) => (params.status === 'Active' ? !t.completedOnUtc : statusOf(t) === params.status));
     if (params.priority) list = list.filter((t) => t.priority === params.priority);
+    if (params.dueFromUtc) list = list.filter((t) => new Date(t.dueOnUtc) >= new Date(params.dueFromUtc));
+    if (params.dueToUtc) list = list.filter((t) => new Date(t.dueOnUtc) < new Date(params.dueToUtc));
     if (params.isScored === true || params.isScored === 'true') list = list.filter((t) => t.isScored !== false);
     if (params.isScored === false || params.isScored === 'false') list = list.filter((t) => t.isScored === false);
     const dir = params.sortDirection === 'Desc' ? -1 : 1;
