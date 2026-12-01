@@ -13,7 +13,7 @@ public static class ClearHistoryByDay
             Command command,
             CancellationToken cancellationToken)
         {
-            var start = command.Date.ToDateTime(TimeOnly.MinValue);
+            var start = command.Date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
             var end = start.AddDays(1);
 
             var count = await dbContext.ScoreEvents
