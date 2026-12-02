@@ -1,3 +1,4 @@
+using Tickly.Api.Common;
 using Tickly.Api.Database;
 using Tickly.Api.Scoring;
 using Tickly.Api.Scoring.Features;
@@ -8,7 +9,7 @@ namespace Tickly.UnitTests.Scoring;
 public sealed class ClearHistoryHandlerTests : BaseHandlerTest
 {
     [Fact]
-    public async Task Handle_Should_DeleteAllScoreEvents_ForTheUserAndReturnCount()
+    public async Task Handle_Should_HideAllScoreEvents_ForTheUserAndReturnCount()
     {
         // Arrange
         await using var context = CreateDbContext();
@@ -17,7 +18,7 @@ public sealed class ClearHistoryHandlerTests : BaseHandlerTest
         await SeedScoreEventAsync(context, userId, "event-2");
         await SeedScoreEventAsync(context, userId, "event-3");
 
-        var handler = new ClearHistory.Handler(context);
+        var handler = new ClearHistory.Handler(context, Clock());
 
         // Act
         var result = await handler.Handle(
@@ -26,11 +27,12 @@ public sealed class ClearHistoryHandlerTests : BaseHandlerTest
         // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.ClearedCount.ShouldBe(3);
-        (await context.ScoreEvents.CountAsync()).ShouldBe(0);
+        (await context.ScoreEvents.CountAsync()).ShouldBe(3);
+        (await context.ScoreEvents.CountAsync(e => e.HiddenOnUtc == null)).ShouldBe(0);
     }
 
     [Fact]
-    public async Task Handle_Should_NotDeleteScoreEventsOfOtherUsers()
+    public async Task Handle_Should_NotHideScoreEventsOfOtherUsers()
     {
         // Arrange
         await using var context = CreateDbContext();
@@ -39,7 +41,7 @@ public sealed class ClearHistoryHandlerTests : BaseHandlerTest
         await SeedScoreEventAsync(context, userId, "own-event");
         await SeedScoreEventAsync(context, otherUserId, "others-event");
 
-        var handler = new ClearHistory.Handler(context);
+        var handler = new ClearHistory.Handler(context, Clock());
 
         // Act
         var result = await handler.Handle(
@@ -50,7 +52,8 @@ public sealed class ClearHistoryHandlerTests : BaseHandlerTest
         // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.ClearedCount.ShouldBe(1);
-        (await context.ScoreEvents.CountAsync()).ShouldBe(1);
+        (await context.ScoreEvents.CountAsync()).ShouldBe(2);
+        (await context.ScoreEvents.CountAsync(e => e.HiddenOnUtc == null)).ShouldBe(1);
     }
 
     [Fact]
@@ -59,7 +62,7 @@ public sealed class ClearHistoryHandlerTests : BaseHandlerTest
         // Arrange
         await using var context = CreateDbContext();
         var userId = await SeedUserAsync(context);
-        var handler = new ClearHistory.Handler(context);
+        var handler = new ClearHistory.Handler(context, Clock());
 
         // Act
         var result = await handler.Handle(
@@ -68,6 +71,36 @@ public sealed class ClearHistoryHandlerTests : BaseHandlerTest
         // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.ClearedCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Handle_Should_KeepTheRows_AndNotCountEntriesThatAreAlreadyHidden()
+    {
+        // Arrange
+        await using var context = CreateDbContext();
+        var userId = await SeedUserAsync(context);
+        await SeedScoreEventAsync(context, userId, "event-1");
+        await SeedScoreEventAsync(context, userId, "event-2");
+        var handler = new ClearHistory.Handler(context, Clock());
+
+        // Act
+        var first = await handler.Handle(
+            new ClearHistory.Command(userId), CancellationToken.None);
+        var second = await handler.Handle(
+            new ClearHistory.Command(userId), CancellationToken.None);
+
+        // Assert: the ledger rows stay (they settle the todos), only the history hides them
+        first.Value.ClearedCount.ShouldBe(2);
+        second.Value.ClearedCount.ShouldBe(0);
+        (await context.ScoreEvents.CountAsync()).ShouldBe(2);
+        (await context.ScoreEvents.CountAsync(e => e.HiddenOnUtc != null)).ShouldBe(2);
+    }
+
+    private static IDateTimeProvider Clock()
+    {
+        var clock = Substitute.For<IDateTimeProvider>();
+        clock.UtcNow.Returns(DateTime.UtcNow);
+        return clock;
     }
 
     private static async Task<Guid> SeedUserAsync(ApplicationDbContext context, string email = "test@test.com")

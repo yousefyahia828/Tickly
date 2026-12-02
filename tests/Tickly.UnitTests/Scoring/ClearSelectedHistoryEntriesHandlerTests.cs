@@ -1,3 +1,4 @@
+using Tickly.Api.Common;
 using Tickly.Api.Database;
 using Tickly.Api.Scoring;
 using Tickly.Api.Scoring.Features;
@@ -8,7 +9,7 @@ namespace Tickly.UnitTests.Scoring;
 public sealed class ClearSelectedHistoryEntriesHandlerTests : BaseHandlerTest
 {
     [Fact]
-    public async Task Handle_Should_DeleteSelectedScoreEvents_ForTheUser()
+    public async Task Handle_Should_HideSelectedScoreEvents_ForTheUser()
     {
         // Arrange
         await using var context = CreateDbContext();
@@ -17,7 +18,7 @@ public sealed class ClearSelectedHistoryEntriesHandlerTests : BaseHandlerTest
         var deleted1 = await SeedScoreEventAsync(context, userId, "deleted-1");
         var deleted2 = await SeedScoreEventAsync(context, userId, "deleted-2");
 
-        var handler = new ClearSelectedHistoryEntries.Handler(context);
+        var handler = new ClearSelectedHistoryEntries.Handler(context, Clock());
 
         // Act
         var result = await handler.Handle(
@@ -28,9 +29,9 @@ public sealed class ClearSelectedHistoryEntriesHandlerTests : BaseHandlerTest
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
-        (await context.ScoreEvents.FindAsync(deleted1.Id)).ShouldBeNull();
-        (await context.ScoreEvents.FindAsync(deleted2.Id)).ShouldBeNull();
-        (await context.ScoreEvents.FindAsync(kept.Id)).ShouldNotBeNull();
+        (await context.ScoreEvents.FindAsync(deleted1.Id))!.HiddenOnUtc.ShouldNotBeNull();
+        (await context.ScoreEvents.FindAsync(deleted2.Id))!.HiddenOnUtc.ShouldNotBeNull();
+        (await context.ScoreEvents.FindAsync(kept.Id))!.HiddenOnUtc.ShouldBeNull();
     }
 
     [Fact]
@@ -43,7 +44,7 @@ public sealed class ClearSelectedHistoryEntriesHandlerTests : BaseHandlerTest
         var othersEvent = await SeedScoreEventAsync(context, otherUserId, "others-event");
         var ownEvent = await SeedScoreEventAsync(context, userId, "own-event");
 
-        var handler = new ClearSelectedHistoryEntries.Handler(context);
+        var handler = new ClearSelectedHistoryEntries.Handler(context, Clock());
 
         // Act
         var result = await handler.Handle(
@@ -54,8 +55,8 @@ public sealed class ClearSelectedHistoryEntriesHandlerTests : BaseHandlerTest
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
-        (await context.ScoreEvents.FindAsync(othersEvent.Id)).ShouldNotBeNull();
-        (await context.ScoreEvents.FindAsync(ownEvent.Id)).ShouldBeNull();
+        (await context.ScoreEvents.FindAsync(othersEvent.Id))!.HiddenOnUtc.ShouldBeNull();
+        (await context.ScoreEvents.FindAsync(ownEvent.Id))!.HiddenOnUtc.ShouldNotBeNull();
     }
 
     [Fact]
@@ -64,7 +65,7 @@ public sealed class ClearSelectedHistoryEntriesHandlerTests : BaseHandlerTest
         // Arrange
         await using var context = CreateDbContext();
         var userId = await SeedUserAsync(context);
-        var handler = new ClearSelectedHistoryEntries.Handler(context);
+        var handler = new ClearSelectedHistoryEntries.Handler(context, Clock());
 
         // Act
         var result = await handler.Handle(
@@ -80,7 +81,7 @@ public sealed class ClearSelectedHistoryEntriesHandlerTests : BaseHandlerTest
         // Arrange
         await using var context = CreateDbContext();
         var userId = await SeedUserAsync(context);
-        var handler = new ClearSelectedHistoryEntries.Handler(context);
+        var handler = new ClearSelectedHistoryEntries.Handler(context, Clock());
 
         // Act
         var result = await handler.Handle(
@@ -89,6 +90,13 @@ public sealed class ClearSelectedHistoryEntriesHandlerTests : BaseHandlerTest
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
+    }
+
+    private static IDateTimeProvider Clock()
+    {
+        var clock = Substitute.For<IDateTimeProvider>();
+        clock.UtcNow.Returns(DateTime.UtcNow);
+        return clock;
     }
 
     private static async Task<Guid> SeedUserAsync(ApplicationDbContext context, string email = "test@test.com")

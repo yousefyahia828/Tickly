@@ -124,6 +124,34 @@ public sealed class GetHistoryHandlerTests : BaseHandlerTest
         result.Value.NextCursor.ShouldBeNull();
     }
 
+    [Fact]
+    public async Task Handle_Should_NotReturnHiddenScoreEvents()
+    {
+        // Arrange
+        await using var context = CreateDbContext();
+        var userId = await SeedUserAsync(context);
+        var visible = await SeedScoreEventAsync(context, userId, "visible-event");
+        var hidden = await SeedScoreEventAsync(context, userId, "hidden-event");
+
+        await context.ScoreEvents
+            .Where(e => e.Id == hidden.Id)
+            .ExecuteUpdateAsync(builder =>
+            {
+                builder.SetProperty(e => e.HiddenOnUtc, DateTime.UtcNow);
+            });
+
+        var handler = new GetHistory.Handler(context);
+
+        // Act
+        var result = await handler.Handle(
+            new GetHistory.Query(userId, null, null), CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Items.Count.ShouldBe(1);
+        result.Value.Items[0].Id.ShouldBe(visible.Id);
+    }
+
     private static async Task<Guid> SeedUserAsync(ApplicationDbContext context, string email = "test@test.com")
     {
         var user = User.Create("test", "user", email, "hashed-password");

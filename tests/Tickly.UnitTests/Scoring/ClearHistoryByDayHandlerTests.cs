@@ -1,3 +1,4 @@
+using Tickly.Api.Common;
 using Tickly.Api.Database;
 using Tickly.Api.Scoring;
 using Tickly.Api.Scoring.Features;
@@ -8,7 +9,7 @@ namespace Tickly.UnitTests.Scoring;
 public sealed class ClearHistoryByDayHandlerTests : BaseHandlerTest
 {
     [Fact]
-    public async Task Handle_Should_DeleteScoreEvents_ForTheGivenUtcDay()
+    public async Task Handle_Should_HideScoreEvents_ForTheGivenUtcDay()
     {
         // Arrange
         await using var context = CreateDbContext();
@@ -27,7 +28,7 @@ public sealed class ClearHistoryByDayHandlerTests : BaseHandlerTest
         var afterDay = await SeedScoreEventAsync(
             context, userId, "after-day", endOfDay.AddDays(1));
 
-        var handler = new ClearHistoryByDay.Handler(context);
+        var handler = new ClearHistoryByDay.Handler(context, Clock());
 
         // Act
         var result = await handler.Handle(
@@ -38,14 +39,14 @@ public sealed class ClearHistoryByDayHandlerTests : BaseHandlerTest
         // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.ClearedCount.ShouldBe(2);
-        (await context.ScoreEvents.FindAsync(inDay.Id)).ShouldBeNull();
-        (await context.ScoreEvents.FindAsync(alsoInDay.Id)).ShouldBeNull();
-        (await context.ScoreEvents.FindAsync(beforeDay.Id)).ShouldNotBeNull();
-        (await context.ScoreEvents.FindAsync(afterDay.Id)).ShouldNotBeNull();
+        (await context.ScoreEvents.FindAsync(inDay.Id))!.HiddenOnUtc.ShouldNotBeNull();
+        (await context.ScoreEvents.FindAsync(alsoInDay.Id))!.HiddenOnUtc.ShouldNotBeNull();
+        (await context.ScoreEvents.FindAsync(beforeDay.Id))!.HiddenOnUtc.ShouldBeNull();
+        (await context.ScoreEvents.FindAsync(afterDay.Id))!.HiddenOnUtc.ShouldBeNull();
     }
 
     [Fact]
-    public async Task Handle_Should_NotDeleteScoreEventsOfOtherUsers()
+    public async Task Handle_Should_NotHideScoreEventsOfOtherUsers()
     {
         // Arrange
         await using var context = CreateDbContext();
@@ -59,7 +60,7 @@ public sealed class ClearHistoryByDayHandlerTests : BaseHandlerTest
         var othersInDay = await SeedScoreEventAsync(
             context, otherUserId, "others-in-day", startOfDay.AddHours(10));
 
-        var handler = new ClearHistoryByDay.Handler(context);
+        var handler = new ClearHistoryByDay.Handler(context, Clock());
 
         // Act
         var result = await handler.Handle(
@@ -70,8 +71,8 @@ public sealed class ClearHistoryByDayHandlerTests : BaseHandlerTest
         // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.ClearedCount.ShouldBe(1);
-        (await context.ScoreEvents.FindAsync(inDay.Id)).ShouldBeNull();
-        (await context.ScoreEvents.FindAsync(othersInDay.Id)).ShouldNotBeNull();
+        (await context.ScoreEvents.FindAsync(inDay.Id))!.HiddenOnUtc.ShouldNotBeNull();
+        (await context.ScoreEvents.FindAsync(othersInDay.Id))!.HiddenOnUtc.ShouldBeNull();
     }
 
     [Fact]
@@ -81,7 +82,7 @@ public sealed class ClearHistoryByDayHandlerTests : BaseHandlerTest
         await using var context = CreateDbContext();
         var userId = await SeedUserAsync(context);
         var day = new DateOnly(2026, 6, 15);
-        var handler = new ClearHistoryByDay.Handler(context);
+        var handler = new ClearHistoryByDay.Handler(context, Clock());
 
         // Act
         var result = await handler.Handle(
@@ -92,6 +93,13 @@ public sealed class ClearHistoryByDayHandlerTests : BaseHandlerTest
         // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.ClearedCount.ShouldBe(0);
+    }
+
+    private static IDateTimeProvider Clock()
+    {
+        var clock = Substitute.For<IDateTimeProvider>();
+        clock.UtcNow.Returns(DateTime.UtcNow);
+        return clock;
     }
 
     private static async Task<Guid> SeedUserAsync(ApplicationDbContext context, string email = "test@test.com")
