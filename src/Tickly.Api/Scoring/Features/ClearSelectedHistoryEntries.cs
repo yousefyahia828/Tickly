@@ -9,7 +9,8 @@ public static class ClearSelectedHistoryEntries
     internal sealed record Command(Guid UserId, List<Guid> Ids) : ICommand;
 
     internal sealed class Handler(
-        ApplicationDbContext dbContext) : ICommandHandler<Command>
+        ApplicationDbContext dbContext,
+        IDateTimeProvider dateTimeProvider) : ICommandHandler<Command>
     {
         public async Task<Result> Handle(
             Command command,
@@ -22,7 +23,11 @@ public static class ClearSelectedHistoryEntries
                 await dbContext.ScoreEvents
                     .Where(e => e.UserId == command.UserId)
                     .Where(e => uniqueIds.Contains(e.Id))
-                    .ExecuteDeleteAsync(cancellationToken);
+                    .Where(e => e.HiddenOnUtc == null)
+                    .ExecuteUpdateAsync(builder =>
+                    {
+                        builder.SetProperty(e => e.HiddenOnUtc, dateTimeProvider.UtcNow);
+                    }, cancellationToken);
             }
 
             return Unit.Value;

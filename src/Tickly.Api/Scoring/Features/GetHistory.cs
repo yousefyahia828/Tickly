@@ -30,7 +30,7 @@ public static class GetHistory
 
             var historyQuery = dbContext.ScoreEvents
                 .AsNoTracking()
-                .Where(e => e.UserId == query.UserId);
+                .Where(e => e.UserId == query.UserId && e.HiddenOnUtc == null);
 
             if (query.Cursor is { } cursor)
             {

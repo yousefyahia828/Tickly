@@ -151,6 +151,10 @@ namespace Tickly.Api.Database.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("description");
 
+                    b.Property<DateTime?>("HiddenOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("hidden_on_utc");
+
                     b.Property<int>("Points")
                         .HasColumnType("integer")
                         .HasColumnName("points");

@@ -16,6 +16,8 @@ internal sealed class ScoreEventConfiguration : IEntityTypeConfiguration<ScoreEv
         builder.Property(x => x.Type).IsRequired().HasMaxLength(50);
         builder.Property(x => x.Description).IsRequired().HasMaxLength(200);
 
+        builder.Property(x => x.HiddenOnUtc).IsRequired(false);
+
         builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(x => x.UserId)

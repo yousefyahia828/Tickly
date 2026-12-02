@@ -7,7 +7,8 @@ public static class ClearHistoryByDay
     internal sealed record Command(Guid UserId, DateOnly Date) : ICommand<Response>;
 
     internal sealed class Handler(
-        ApplicationDbContext dbContext) : ICommandHandler<Command, Response>
+        ApplicationDbContext dbContext,
+        IDateTimeProvider dateTimeProvider) : ICommandHandler<Command, Response>
     {
         public async Task<Result<Response>> Handle(
             Command command,
@@ -19,7 +20,11 @@ public static class ClearHistoryByDay
             var count = await dbContext.ScoreEvents
                 .Where(e => e.UserId == command.UserId)
                 .Where(e => e.CreatedOnUtc >= start && e.CreatedOnUtc < end)
-                .ExecuteDeleteAsync(cancellationToken);
+                .Where(e => e.HiddenOnUtc == null)
+                .ExecuteUpdateAsync(builder =>
+                {
+                    builder.SetProperty(e => e.HiddenOnUtc, dateTimeProvider.UtcNow);
+                }, cancellationToken);
 
             return new Response(count);
         }
