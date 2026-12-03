@@ -144,6 +144,29 @@ const assertSlot = (user) => {
 };
 const emailTaken = (email, exceptId) => getDb().users.some((u) => u.email.toLowerCase() === email.toLowerCase() && u.id !== exceptId);
 
+// ---------- pomodoro ----------
+// Same rules as the API: one running session per user, a break after a completed one, no early complete.
+const FOCUS = { min: 1, max: 180, breakMs: 5 * 60e3, toleranceMs: 5000 };
+const sessionsOf = (user) => { const d = getDb(); d.sessions ??= []; return d.sessions.filter((s) => s.userId === user.id); };
+const focusEndOf = (s) => new Date(s.startedOnUtc).getTime() + s.focusMs;
+// The real API completes finished sessions with a background job; the demo does it on every request.
+const settleSessions = (user) => {
+  const now = Date.now();
+  sessionsOf(user).forEach((s) => {
+    if (s.status !== 'Running' || now < focusEndOf(s)) return;
+    s.status = 'Completed';
+    s.endedOnUtc = new Date(focusEndOf(s)).toISOString();
+    s.breakEndsOnUtc = new Date(focusEndOf(s) + FOCUS.breakMs).toISOString();
+  });
+  save();
+};
+const lastBreakEnd = (user) => Math.max(0, ...sessionsOf(user).filter((s) => s.breakEndsOnUtc).map((s) => new Date(s.breakEndsOnUtc).getTime()));
+const sessionOf = (user, id) => {
+  const s = sessionsOf(user).find((x) => x.id === id);
+  if (!s) throw new Fail(404, 'PomodoroSession.NotFound', 'This focus session does not exist.');
+  return s;
+};
+
 // ---------- routes ----------
 const routes = [
   // auth
@@ -344,6 +367,64 @@ const routes = [
     t.completedOnUtc = null;
     t.dueOnUtc = body.dueOnUtc ?? (new Date(t.dueOnUtc) < new Date() ? iso(D) : t.dueOnUtc);
     save();
+    return none();
+  }],
+
+  // pomodoro
+  ['get', /^\/pomodoro\/current$/, ({ config }) => {
+    const user = currentUser(config);
+    settleSessions(user);
+    const now = Date.now();
+    const running = sessionsOf(user).find((s) => s.status === 'Running');
+    const base = { sessionId: null, todoItemId: null, startedOnUtc: null, focusEndsOnUtc: null, breakEndsOnUtc: null, serverNowUtc: iso() };
+    if (running) {
+      return ok({ ...base, state: 'Focusing', sessionId: running.id, todoItemId: running.todoItemId, startedOnUtc: running.startedOnUtc, focusEndsOnUtc: new Date(focusEndOf(running)).toISOString() });
+    }
+    const breakEnd = lastBreakEnd(user);
+    return ok(breakEnd > now ? { ...base, state: 'Break', breakEndsOnUtc: new Date(breakEnd).toISOString() } : { ...base, state: 'Idle' });
+  }],
+  ['post', /^\/pomodoro\/sessions$/, ({ config, body }) => {
+    const user = currentUser(config);
+    const minutes = body.focusMinutes ?? 25;
+    required(minutes >= FOCUS.min && minutes <= FOCUS.max, 'focusMinutes', `Focus time must be between ${FOCUS.min} and ${FOCUS.max} minutes`);
+    const todo = owned(user, body.todoItemId);
+    if (todo.completedOnUtc) throw new Fail(409, 'PomodoroSession.TodoAlreadyCompleted', 'You cannot focus on a todo that is already completed');
+    settleSessions(user);
+    if (sessionsOf(user).some((s) => s.status === 'Running')) throw new Fail(409, 'PomodoroSession.AlreadyRunning', 'You already have a running pomodoro session. Finish or cancel it first');
+    const left = lastBreakEnd(user) - Date.now();
+    if (left > 0) throw new Fail(409, 'PomodoroSession.BreakInProgress', `Take a real break. You can start a new session in ${Math.ceil(left / 60000)} minute(s)`);
+    const session = { id: uid(), userId: user.id, todoItemId: todo.id, startedOnUtc: iso(), focusMs: minutes * 60e3, status: 'Running', endedOnUtc: null, breakEndsOnUtc: null };
+    getDb().sessions.push(session); save();
+    return { status: 201, data: { id: session.id, startedOnUtc: session.startedOnUtc, focusEndsOnUtc: new Date(focusEndOf(session)).toISOString() } };
+  }],
+  ['get', /^\/pomodoro\/sessions$/, ({ config, params }) => {
+    const user = currentUser(config);
+    settleSessions(user);
+    let list = sessionsOf(user).sort((a, b) => new Date(b.startedOnUtc) - new Date(a.startedOnUtc));
+    if (params.todoItemId) list = list.filter((s) => s.todoItemId === params.todoItemId);
+    const pageSize = Number(params.pageSize) || 10;
+    const page = Math.max(1, Number(params.page) || 1);
+    const items = list.slice((page - 1) * pageSize, page * pageSize).map((s) => ({
+      id: s.id, todoItemId: s.todoItemId, todoTitle: getDb().todos.find((t) => t.id === s.todoItemId)?.title ?? null,
+      status: s.status, startedOnUtc: s.startedOnUtc, endedOnUtc: s.endedOnUtc, plannedFocusMinutes: Math.round(s.focusMs / 60000),
+    }));
+    return ok({ items, page, pageSize, totalCount: list.length, hasNextPage: page * pageSize < list.length, hasPreviousPage: page > 1 });
+  }],
+  ['post', /^\/pomodoro\/sessions\/([^/]+)\/complete$/, ({ config, match }) => {
+    const user = currentUser(config);
+    settleSessions(user);
+    const s = sessionOf(user, match[1]);
+    if (s.status !== 'Running') throw new Fail(409, 'PomodoroSession.NotRunning', 'This pomodoro session is not running');
+    if (Date.now() + FOCUS.toleranceMs < focusEndOf(s)) throw new Fail(409, 'PomodoroSession.FocusNotOverYet', 'The focus time is not over yet. Cancel the session if you want to stop early');
+    s.status = 'Completed'; s.endedOnUtc = new Date(focusEndOf(s)).toISOString(); s.breakEndsOnUtc = new Date(focusEndOf(s) + FOCUS.breakMs).toISOString(); save();
+    return none();
+  }],
+  ['post', /^\/pomodoro\/sessions\/([^/]+)\/cancel$/, ({ config, match }) => {
+    const user = currentUser(config);
+    settleSessions(user);
+    const s = sessionOf(user, match[1]);
+    if (s.status !== 'Running') throw new Fail(409, 'PomodoroSession.NotRunning', 'This pomodoro session is not running');
+    s.status = 'Cancelled'; s.endedOnUtc = iso(); save();
     return none();
   }],
 

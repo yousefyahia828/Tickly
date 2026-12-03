@@ -59,6 +59,17 @@ export const progressApi = {
   deleteSelectedHistory: (ids) => api.post('/progress/history/delete-selected', { ids }),
 };
 
+export const FOCUS_MINUTES = [15, 25, 45, 60];
+export const DEFAULT_FOCUS_MINUTES = 25;
+
+// Focus (pomodoro) sessions. One running session per user, then a break the API will not let you skip.
+export const pomodoroApi = {
+  current: () => api.get('/pomodoro/current').then(data),
+  start: (todoItemId, focusMinutes) => api.post('/pomodoro/sessions', { todoItemId, focusMinutes }).then(data),
+  complete: (id) => api.post(`/pomodoro/sessions/${id}/complete`),
+  cancel: (id) => api.post(`/pomodoro/sessions/${id}/cancel`),
+  history: (params) => api.get('/pomodoro/sessions', { params: clean(params) }).then(data),
+};
 export const notificationsApi = {
   list: (params) => api.get('/notifications', { params: clean(params) }).then(data),
   unreadCount: () => api.get('/notifications/unread-count').then(data),
