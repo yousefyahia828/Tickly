@@ -17,6 +17,7 @@ using Tickly.Api.Common.Email;
 using Tickly.Api.Common.Extensions;
 using Tickly.Api.Notifications;
 using Tickly.Api.Outbox;
+using Tickly.Api.Pomodoro;
 using Tickly.Api.Scoring;
 using Tickly.Api.Settings;
 using Tickly.Api.Todos;
@@ -104,6 +105,9 @@ public static class DependencyInjection
 
             services.ConfigureOptionsWithDataAnnotationsValidation<TodoSettings>(
                 TodoSettings.SectionName);
+
+            services.ConfigureOptionsWithDataAnnotationsValidation<PomodoroSettings>(
+                PomodoroSettings.SectionName);
 
             services.ConfigureOptionsWithDataAnnotationsValidation<ScoringSettings>(
                 ScoringSettings.SectionName);

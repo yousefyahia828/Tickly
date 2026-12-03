@@ -66,6 +66,14 @@ internal sealed class RecurringJobScheduler(
             workersCount: 1,
             cancellationToken: stoppingToken);
 
+        await AddOrUpdateRecurringJobAsync<ProcessPomodoroSessionsJob>(
+            scheduler,
+            "pomodoro-sessions-job",
+            "pomodoro-sessions-trigger",
+            TimeSpan.FromMinutes(1),
+            workersCount: 1,
+            cancellationToken: stoppingToken);
+
         await AddOrUpdateRecurringJobAsync<ProcessStaleOutboxMessagesJob>(
             scheduler,
             "stale-outbox-job",

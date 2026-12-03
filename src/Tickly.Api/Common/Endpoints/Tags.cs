@@ -7,4 +7,5 @@ public static class Tags
     public const string Todos = "Todos";
     public const string Notifications = "Notifications";
     public const string Progress = "Progress";
+    public const string Pomodoro = "Pomodoro";
 }
