@@ -1,5 +1,6 @@
 ﻿using Tickly.Api.Notifications;
 using Tickly.Api.Outbox;
+using Tickly.Api.Pomodoro;
 using Tickly.Api.Scoring;
 using Tickly.Api.Todos;
 using Tickly.Api.Users;
@@ -19,6 +20,7 @@ public class ApplicationDbContext(
     public DbSet<Notification> Notifications { get; set; }
     public DbSet<UserProgress> UserProgresses { get; set; }
     public DbSet<ScoreEvent> ScoreEvents { get; set; }
+    public DbSet<PomodoroSession> PomodoroSessions { get; set; }
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

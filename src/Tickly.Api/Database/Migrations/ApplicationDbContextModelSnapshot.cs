@@ -135,6 +135,71 @@ namespace Tickly.Api.Database.Migrations
                     b.ToTable("outbox_messages", "messaging");
                 });
 
+            modelBuilder.Entity("Tickly.Api.Pomodoro.PomodoroSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<TimeSpan>("BreakDuration")
+                        .HasColumnType("interval")
+                        .HasColumnName("break_duration");
+
+                    b.Property<DateTime?>("BreakEndsOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("break_ends_on_utc");
+
+                    b.Property<DateTime?>("EndedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_on_utc");
+
+                    b.Property<TimeSpan>("FocusDuration")
+                        .HasColumnType("interval")
+                        .HasColumnName("focus_duration");
+
+                    b.Property<DateTime>("StartedOnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_on_utc");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TodoItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("todo_item_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pomodoro_sessions");
+
+                    b.HasIndex("StartedOnUtc")
+                        .HasDatabaseName("ix_pomodoro_sessions_running_started")
+                        .HasFilter("status = 'Running'");
+
+                    b.HasIndex("TodoItemId")
+                        .HasDatabaseName("ix_pomodoro_sessions_todo_item_id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_pomodoro_sessions_user_running")
+                        .HasFilter("status = 'Running'");
+
+                    b.HasIndex("UserId", "BreakEndsOnUtc")
+                        .HasDatabaseName("ix_pomodoro_sessions_user_id_break_ends_on_utc");
+
+                    b.HasIndex("UserId", "StartedOnUtc")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_pomodoro_sessions_user_id_started_on_utc");
+
+                    b.ToTable("pomodoro_sessions", "pomodoro");
+                });
+
             modelBuilder.Entity("Tickly.Api.Scoring.ScoreEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -462,6 +527,23 @@ namespace Tickly.Api.Database.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_notifications_users_user_id");
+                });
+
+            modelBuilder.Entity("Tickly.Api.Pomodoro.PomodoroSession", b =>
+                {
+                    b.HasOne("Tickly.Api.Todos.TodoItem", null)
+                        .WithMany()
+                        .HasForeignKey("TodoItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pomodoro_sessions_todo_items_todo_item_id");
+
+                    b.HasOne("Tickly.Api.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pomodoro_sessions_users_user_id");
                 });
 
             modelBuilder.Entity("Tickly.Api.Scoring.ScoreEvent", b =>
