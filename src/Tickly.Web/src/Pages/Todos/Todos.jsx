@@ -5,6 +5,7 @@ import { priorityToInt, todosApi } from '../../api';
 import { errorMessage } from '../../api/client';
 import { notify } from '../../notify';
 import { useAppData } from '../../context/AppDataContext';
+import { usePomodoro } from '../../context/PomodoroContext';
 import Icon from '../../Components/Icon';
 import Modal from '../../Components/Modal';
 import Select from '../../Components/ui/Select';
@@ -52,6 +53,7 @@ const PAGE_SIZE = 10;
 export default function Todos() {
   const [sp, setSp] = useSearchParams();
   const { refreshProgress, refreshUnread, version } = useAppData();
+  const { requestFocus, focusedTodoId } = usePomodoro();
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -167,7 +169,8 @@ export default function Todos() {
                 onEdit={(todo) => setModal({ type: 'edit', todo })}
                 onChangePriority={(todo) => setModal({ type: 'priority', todo })}
                 onReschedule={(todo) => setModal({ type: 'reschedule', todo })}
-                onDelete={(todo) => setModal({ type: 'delete', todo })} />
+                onDelete={(todo) => setModal({ type: 'delete', todo })}
+                onFocus={requestFocus} focusing={focusedTodoId === t.id} />
               </Fragment>
             ))}
           </ul>

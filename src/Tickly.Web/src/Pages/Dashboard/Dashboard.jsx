@@ -10,6 +10,7 @@ import { useAppData } from '../../context/AppDataContext';
 import CountUp from '../../Components/CountUp';
 import Icon from '../../Components/Icon';
 import TodoRow from '../../Components/Todo/TodoRow';
+import { usePomodoro } from '../../context/PomodoroContext';
 import TodoModal from '../../Components/Todo/TodoModal';
 import DateDialog from '../../Components/Todo/DateDialog';
 
@@ -63,6 +64,7 @@ function Ring({ value, max }) {
 function ListTile({ list, index, data, loading, onComplete, onReschedule }) {
   const section = data?.[list.key];
   const items = section?.items ?? [];
+  const { requestFocus, focusedTodoId } = usePomodoro();
   return (
     <section className={`tile tile-list tone-${list.tone}`} style={{ '--i': index }}>
       <header className="tile-head">
@@ -73,7 +75,7 @@ function ListTile({ list, index, data, loading, onComplete, onReschedule }) {
 
       {items.length > 0 ? (
         <ul className="todo-list">
-          {items.map((t, i) => <TodoRow key={t.id} todo={t} index={i} compact onComplete={onComplete} onReschedule={onReschedule} />)}
+          {items.map((t, i) => <TodoRow key={t.id} todo={t} index={i} compact onComplete={onComplete} onReschedule={onReschedule} onFocus={requestFocus} focusing={focusedTodoId === t.id} />)}
         </ul>
       ) : (
         <>

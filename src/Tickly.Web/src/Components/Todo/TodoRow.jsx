@@ -6,7 +6,7 @@ import Icon from '../Icon';
 import Menu from '../ui/Menu';
 
 // One todo line. Handlers are optional: only the actions you pass are shown.
-export default function TodoRow({ todo, onComplete, onReopen, onEdit, onChangePriority, onReschedule, onDelete, compact = false, index = 0 }) {
+export default function TodoRow({ todo, onComplete, onReopen, onEdit, onChangePriority, onReschedule, onDelete, onFocus, focusing = false, compact = false, index = 0 }) {
   const [leaving, setLeaving] = useState(false);
   useNow(); // shared once-a-minute tick: the due label and the overdue state refresh without a reload
   const done = todo.isCompleted || todo.status === 'Completed';
@@ -63,6 +63,12 @@ export default function TodoRow({ todo, onComplete, onReopen, onEdit, onChangePr
         </div>
         )}
       </div>
+      {onFocus && !done && (
+        <button type="button" className={`icon-btn todo-focus ${focusing ? 'is-active' : ''}`} onClick={() => onFocus(todo)} disabled={focusing}
+          aria-label={focusing ? `Focusing on ${todo.title}` : `Start a focus session on ${todo.title}`} title={focusing ? 'Focusing on this todo' : 'Start a focus session'}>
+          <Icon name="timer" />
+        </button>
+      )}
       {items.length > 0 && (
         <div className="todo-actions">
           <Menu align="end" ariaLabel={`Actions for ${todo.title}`} triggerClassName="icon-btn" trigger={<Icon name="more" />} items={items} />
