@@ -1,0 +1,41 @@
+// Focus (pomodoro) sessions: the top-bar countdown, the start dialog and the focus button on todo rows.
+
+.focus-pill {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; max-width: 280px;
+  padding: 5px 6px 5px 12px; border-radius: 999px; overflow: hidden; white-space: nowrap;
+  font-size: 0.82rem; font-weight: 700; border: 1px solid var(--lamp-accent); color: var(--lamp-glow);
+  background: var(--lamp-focus-glow);
+
+  // Fills from the left as the focus time runs out.
+  &::before {
+    content: ''; position: absolute; inset: 0; width: calc(var(--p, 0) * 100%);
+    background: var(--lamp-focus-glow); transition: width 1s linear; pointer-events: none;
+  }
+  > * { position: relative; }
+  svg { width: 14px; height: 14px; flex: none; }
+
+  .focus-time { font-variant-numeric: tabular-nums; }
+  .focus-label { overflow: hidden; text-overflow: ellipsis; color: var(--text-muted); font-weight: 600; }
+  .icon-btn { width: 24px; height: 24px; border-radius: 999px; }
+  .icon-btn svg { width: 12px; height: 12px; }
+
+  &.is-break { border-color: #6fdc9b; color: #6fdc9b; background: rgba(111, 220, 155, 0.1); }
+  &.is-break .focus-label { color: #6fdc9b; }
+}
+
+.focus-dialog-todo {
+  font-weight: 700; padding: 10px 12px; border-radius: 12px;
+  background: var(--input-bg); border: 1px solid var(--card-border);
+  overflow-wrap: anywhere;
+}
+
+.todo-focus {
+  flex: none; align-self: flex-start;
+  &.is-active { color: var(--lamp-accent); background: var(--lamp-focus-glow); }
+  &:disabled { cursor: default; }
+}
+
+@media (max-width: 720px) {
+  .focus-pill { max-width: 100%; }
+  .focus-pill .focus-label { display: none; }
+}

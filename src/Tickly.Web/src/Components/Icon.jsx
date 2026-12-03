@@ -21,6 +21,7 @@ const PATHS = {
   chevron: <polyline points="6 9 12 15 18 9" />,
   more: <><circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" /></>,
   x: <><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></>,
+  timer: <><circle cx="12" cy="13" r="8" /><polyline points="12 9 12 13 14.5 14.5" /><path d="M9 2h6M12 2v3" /></>,
 };
 
 export default function Icon({ name, className = '' }) {

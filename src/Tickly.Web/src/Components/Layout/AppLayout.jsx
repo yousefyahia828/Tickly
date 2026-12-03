@@ -4,6 +4,8 @@ import { AppDataProvider, useAppData } from '../../context/AppDataContext';
 import CountUp from '../CountUp';
 import Realtime from '../Realtime';
 import NotificationsMenu from './NotificationsMenu';
+import { PomodoroProvider } from '../../context/PomodoroContext';
+import FocusBar from '../Pomodoro/FocusBar';
 import UserMenu from './UserMenu';
 
 function Header() {
@@ -28,6 +30,7 @@ function Header() {
         <NavLink to="/history">History</NavLink>
       </nav>
       <div className="topbar-right">
+        <FocusBar />
         {progress && (
           <span className="level-pill" title={`${progress.points} points`}>
             Level <CountUp value={progress.level} duration={500} /> · <CountUp value={progress.points} duration={600} /> pts
@@ -55,12 +58,14 @@ export default function AppLayout() {
   useEffect(() => { document.body.setAttribute('data-on', 'true'); }, []);
   return (
     <AppDataProvider>
+      <PomodoroProvider>
       <Realtime />
       <div className="aurora" aria-hidden="true"><i /><i /></div>
       <div className="app-shell" onPointerMove={spotlight}>
         <Header />
         <main className="page" key={pathname}><Outlet /></main>
       </div>
+      </PomodoroProvider>
     </AppDataProvider>
   );
 }
