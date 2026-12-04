@@ -184,60 +184,47 @@ Scored todos are locked while they are active, so points cannot be farmed by edi
 Tickly is a **modular monolith** organised as **vertical slices**: every business capability owns its entities, features, errors and domain events, and every use case is a single static feature class that contains its request, command or query, validator, handler and endpoint.
 
 ```mermaid
-%%{init: {
-  "theme": "base",
-  "themeVariables": {
-    "fontFamily": "Inter, Segoe UI, sans-serif",
-    "fontSize": "15px",
-    "primaryColor": "#1b1208",
-    "primaryTextColor": "#fff4e0",
-    "primaryBorderColor": "#ff8a00",
-    "lineColor": "#ffb347",
-    "clusterBkg": "#120c06",
-    "clusterBorder": "#ff6a00",
-    "edgeLabelBackground": "#120c06",
-    "tertiaryColor": "#120c06"
-  },
-  "flowchart": { "curve": "basis", "nodeSpacing": 40, "rankSpacing": 55, "htmlLabels": true }
-}}%%
 flowchart TB
-    USER(["🔥 User<br/><b>Browser</b>"]):::user
+    USER(["🔥 User - Browser"]):::user
 
     subgraph EDGE["🌐 EDGE"]
-        WEB["⚛️ React 19 SPA<br/><i>Vite · served by nginx</i>"]:::web
+        WEB["⚛️ React 19 SPA<br/>Vite, served by nginx"]:::web
     end
 
-    subgraph API["⚡ TICKLY.API · ASP.NET Core 10"]
+    subgraph API["⚡ TICKLY.API - ASP.NET Core 10"]
         direction TB
-        EP["🚪 Minimal API Endpoints<br/><i>JWT · Rate limiting · Policies</i>"]:::api
-        PIPE["🧩 CQRS Pipeline<br/><i>Logging → Validation</i>"]:::cqrs
-        HAND["🎯 Feature Handlers<br/><i>Todos · Scoring · Pomodoro · Users · Notifications</i>"]:::cqrs
-        DOM["💎 Rich Domain Model<br/><i>Entities + Domain Events</i>"]:::domain
-        INT["🔌 EF Core Interceptor<br/><i>events → outbox, same transaction</i>"]:::domain
-        HUBS["📡 SignalR Hubs<br/><i>live notifications · progress</i>"]:::rt
-        JOBS["⏱️ Quartz Jobs<br/><i>outbox · due soon · overdue · pomodoro · cleanup</i>"]:::jobs
-        EP --> PIPE --> HAND --> DOM --> INT
+        EP["🚪 Minimal API Endpoints<br/>JWT, rate limiting, policies"]:::api
+        PIPE["🧩 CQRS Pipeline<br/>logging, validation"]:::cqrs
+        HAND["🎯 Feature Handlers<br/>Todos, Scoring, Pomodoro, Users, Notifications"]:::cqrs
+        DOM["💎 Rich Domain Model<br/>entities and domain events"]:::domain
+        INT["🔌 EF Core Interceptor<br/>events to outbox, same transaction"]:::domain
+        HUBS["📡 SignalR Hubs<br/>live notifications and progress"]:::rt
+        JOBS["⏱️ Quartz Jobs<br/>outbox, due soon, overdue, pomodoro, cleanup"]:::jobs
+        EP --> PIPE
+        PIPE --> HAND
+        HAND --> DOM
+        DOM --> INT
     end
 
     subgraph DATA["🗄️ DATA"]
-        PG[("🐘 PostgreSQL<br/><i>app data · outbox · Quartz store</i>")]:::db
+        PG[("🐘 PostgreSQL<br/>app data, outbox, Quartz store")]:::db
     end
 
     subgraph EXT["☁️ EXTERNAL"]
-        BREVO["✉️ Brevo<br/><i>transactional email</i>"]:::ext
-        GRAF["📈 Grafana Cloud<br/><i>OpenTelemetry · OTLP</i>"]:::ext
+        BREVO["✉️ Brevo<br/>transactional email"]:::ext
+        GRAF["📈 Grafana Cloud<br/>OpenTelemetry via OTLP"]:::ext
     end
 
     USER ==> WEB
-    WEB == "/api (REST)" ==> EP
-    WEB == "WebSocket /hubs" ==> HUBS
+    WEB ==>|"/api REST"| EP
+    WEB ==>|"WebSocket /hubs"| HUBS
     INT ==> PG
-    JOBS == "poll + process outbox" ==> PG
+    JOBS ==>|"process outbox"| PG
     JOBS --> HUBS
-    JOBS == "send email" ==> BREVO
-    API -. "traces · metrics · logs" .-> GRAF
+    JOBS ==>|"send email"| BREVO
+    API -.->|"traces, metrics, logs"| GRAF
 
-    classDef user fill:#ff6a00,stroke:#ffd27a,stroke-width:3px,color:#1a0d00,font-weight:bold
+    classDef user fill:#ff6a00,stroke:#ffd27a,stroke-width:3px,color:#1a0d00
     classDef web fill:#2a1608,stroke:#ff9d2e,stroke-width:2px,color:#fff4e0
     classDef api fill:#3a1a05,stroke:#ff7a00,stroke-width:2px,color:#fff4e0
     classDef cqrs fill:#4a1f06,stroke:#ff5e00,stroke-width:2px,color:#fff4e0
@@ -245,13 +232,12 @@ flowchart TB
     classDef rt fill:#2b0f2e,stroke:#ff4fa3,stroke-width:2px,color:#ffe8f4
     classDef jobs fill:#3d2a05,stroke:#ffc400,stroke-width:2px,color:#fff9dc
     classDef db fill:#06202b,stroke:#38bdf8,stroke-width:3px,color:#e6f7ff
-    classDef ext fill:#1a1a1a,stroke:#ffb347,stroke-width:2px,stroke-dasharray:5 3,color:#fff4e0
+    classDef ext fill:#1a1a1a,stroke:#ffb347,stroke-width:2px,color:#fff4e0
 
-    style EDGE fill:#120c06,stroke:#ff8a00,stroke-width:2px,stroke-dasharray:6 4,color:#ffb347
+    style EDGE fill:#120c06,stroke:#ff8a00,stroke-width:2px,color:#ffb347
     style API fill:#120804,stroke:#ff4500,stroke-width:3px,color:#ff9d2e
-    style DATA fill:#07141b,stroke:#38bdf8,stroke-width:2px,stroke-dasharray:6 4,color:#7dd3fc
-    style EXT fill:#121212,stroke:#ffb347,stroke-width:2px,stroke-dasharray:6 4,color:#ffb347
-    linkStyle default stroke:#ff9d2e,stroke-width:2px
+    style DATA fill:#07141b,stroke:#38bdf8,stroke-width:2px,color:#7dd3fc
+    style EXT fill:#121212,stroke:#ffb347,stroke-width:2px,color:#ffb347
 ```
 
 **Key design decisions**
