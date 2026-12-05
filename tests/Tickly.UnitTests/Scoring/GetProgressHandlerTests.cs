@@ -22,7 +22,7 @@ public sealed class GetProgressHandlerTests : BaseHandlerTest
         {
             Levels = [new() { Level = 1, MinPoints = 0, MaxActiveTodos = 2 }]
         });
-        var handler = new GetProgress.Handler(context, options);
+        var handler = new GetProgress.Handler(context, options, Clock());
 
         // Act
         var result = await handler.Handle(new GetProgress.Query(userId), CancellationToken.None);
@@ -56,7 +56,7 @@ public sealed class GetProgressHandlerTests : BaseHandlerTest
                 new() { Level = 3, MinPoints = 250, MaxActiveTodos = 10 }
             ]
         });
-        var handler = new GetProgress.Handler(context, options);
+        var handler = new GetProgress.Handler(context, options, Clock());
 
         // Act
         var result = await handler.Handle(new GetProgress.Query(userId), CancellationToken.None);
@@ -88,7 +88,7 @@ public sealed class GetProgressHandlerTests : BaseHandlerTest
                 new() { Level = 3, MinPoints = 250, MaxActiveTodos = 10 }
             ]
         });
-        var handler = new GetProgress.Handler(context, options);
+        var handler = new GetProgress.Handler(context, options, Clock());
 
         // Act
         var result = await handler.Handle(new GetProgress.Query(userId), CancellationToken.None);
@@ -111,7 +111,7 @@ public sealed class GetProgressHandlerTests : BaseHandlerTest
         {
             Levels = [new() { Level = 1, MinPoints = 0, MaxActiveTodos = 5 }]
         });
-        var handler = new GetProgress.Handler(context, options);
+        var handler = new GetProgress.Handler(context, options, Clock());
 
         // Act
         var result = await handler.Handle(new GetProgress.Query(userId), CancellationToken.None);
@@ -119,6 +119,90 @@ public sealed class GetProgressHandlerTests : BaseHandlerTest
         // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.ActiveTodos.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Handle_Should_ReturnTheDailyLimitState_WhenTiersAreConfigured()
+    {
+        // Arrange: 5 completions earned points today, and the first reduction starts after 5
+        await using var context = CreateDbContext();
+        var userId = await SeedUserAsync(context);
+        var now = DateTime.UtcNow;
+        for (var i = 0; i < 5; i++)
+        {
+            await SeedCompletionEventAsync(context, userId, now);
+        }
+
+        var options = Options.Create(new ScoringSettings
+        {
+            DailyReductionTiers =
+            [
+                new() { AfterCompletions = 5, PointsRatio = 0.5 },
+                new() { AfterCompletions = 10, PointsRatio = 0.25 }
+            ],
+            Levels = [new() { Level = 1, MinPoints = 0, MaxActiveTodos = 5 }]
+        });
+        var handler = new GetProgress.Handler(context, options, ClockAt(now));
+
+        // Act
+        var result = await handler.Handle(new GetProgress.Query(userId), CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.CompletionsToday.ShouldBe(5);
+        result.Value.FullPointsPerDay.ShouldBe(5);
+        result.Value.DailyPointsRatio.ShouldBe(0.5);
+    }
+
+    [Fact]
+    public async Task Handle_Should_ReturnNoDailyLimit_WhenNoTiersAreConfigured()
+    {
+        await using var context = CreateDbContext();
+        var userId = await SeedUserAsync(context);
+
+        var options = Options.Create(new ScoringSettings
+        {
+            Levels = [new() { Level = 1, MinPoints = 0, MaxActiveTodos = 5 }]
+        });
+        var handler = new GetProgress.Handler(context, options, Clock());
+
+        var result = await handler.Handle(new GetProgress.Query(userId), CancellationToken.None);
+
+        result.Value.FullPointsPerDay.ShouldBeNull();
+        result.Value.DailyPointsRatio.ShouldBe(1.0);
+    }
+
+    private static IDateTimeProvider ClockAt(DateTime now)
+    {
+        var clock = Substitute.For<IDateTimeProvider>();
+        clock.UtcNow.Returns(now);
+        return clock;
+    }
+
+    // ScoreEvent is append-only with private setters, so the ledger row is built by reflection
+    private static async Task SeedCompletionEventAsync(ApplicationDbContext context, Guid userId, DateTime createdOnUtc)
+    {
+        var scoreEvent = (ScoreEvent)Activator.CreateInstance(typeof(ScoreEvent), nonPublic: true)!;
+        void Set(string property, object value) =>
+            scoreEvent.GetType().GetProperty(property)!.SetValue(scoreEvent, value);
+
+        Set(nameof(ScoreEvent.Id), Guid.NewGuid());
+        Set(nameof(ScoreEvent.UserId), userId);
+        Set(nameof(ScoreEvent.TodoItemId), Guid.NewGuid());
+        Set(nameof(ScoreEvent.Type), ScoreEventTypes.TodoCompleted);
+        Set(nameof(ScoreEvent.Points), 20);
+        Set(nameof(ScoreEvent.Description), "test");
+        Set(nameof(ScoreEvent.CreatedOnUtc), createdOnUtc);
+
+        context.ScoreEvents.Add(scoreEvent);
+        await context.SaveChangesAsync();
+    }
+
+    private static IDateTimeProvider Clock()
+    {
+        var clock = Substitute.For<IDateTimeProvider>();
+        clock.UtcNow.Returns(DateTime.UtcNow);
+        return clock;
     }
 
     private static async Task<Guid> SeedUserAsync(ApplicationDbContext context, string email = "test@test.com")
