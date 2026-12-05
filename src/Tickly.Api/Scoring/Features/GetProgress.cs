@@ -10,19 +10,24 @@ public static class GetProgress
         int? NextLevel,
         int? PointsToNextLevel,
         int MaxActiveTodos,
-        int ActiveTodos);
+        int ActiveTodos,
+        int CompletionsToday,
+        int? FullPointsPerDay,
+        double DailyPointsRatio);
 
     internal sealed record Query(Guid UserId) : IQuery<Response>;
 
     internal sealed class Handler(
         ApplicationDbContext dbContext,
-        IOptions<ScoringSettings> options) : IQueryHandler<Query, Response>
+        IOptions<ScoringSettings> options,
+        IDateTimeProvider dateTimeProvider) : IQueryHandler<Query, Response>
     {
         public async Task<Result<Response>> Handle(
             Query query,
             CancellationToken cancellationToken)
         {
-            var levels = options.Value.Levels;
+            var settings = options.Value;
+            var levels = settings.Levels;
 
             var progress = await dbContext.UserProgresses
                 .AsNoTracking()
@@ -38,13 +43,20 @@ public static class GetProgress
                 t => t.UserId == query.UserId && !t.IsCompleted,
                 cancellationToken);
 
+            var tiers = settings.DailyReductionTiers;
+            var completionsToday = await DailyCompletions.CountAsync(
+                dbContext, query.UserId, dateTimeProvider.UtcNow, cancellationToken);
+
             return new Response(
                 points,
                 level,
                 next?.Level,
                 next is null ? null : Math.Max(next.MinPoints - points, 0),
                 ScoreCalculator.MaxActiveTodosFor(level, levels),
-                activeTodos);
+                activeTodos,
+                completionsToday,
+                tiers.Count == 0 ? null : tiers.Min(t => t.AfterCompletions),
+                ScoreCalculator.DailyRatio(completionsToday, tiers));
         }
     }
 

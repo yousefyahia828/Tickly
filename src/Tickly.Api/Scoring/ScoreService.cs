@@ -53,7 +53,8 @@ internal sealed class ScoreService(
 
         await RecordAsync(
             dbContext, progressNotifier, todo, ScoreEventTypes.TodoCompleted,
-            points, description, now, cancellationToken);
+            points, description, now, cancellationToken,
+            applyDailyReduction: true);
     }
 
     public async Task ApplyOverduePenaltyAsync(
@@ -102,7 +103,8 @@ internal sealed class ScoreService(
         int points,
         string description,
         DateTime now,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool applyDailyReduction = false)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
@@ -113,7 +115,32 @@ internal sealed class ScoreService(
             ON CONFLICT (user_id) DO NOTHING
             """, cancellationToken);
 
-        // 2) One ledger row per (todo, type). Zero rows inserted means it was already recorded.
+        // 2) Lock the row first and read the points before the change, so the pushed
+        //    difference is the real delta (the GREATEST(..., 0) clamp can absorb part of a penalty).
+        //    The lock also serializes concurrent changes for the same user, which is what makes
+        //    the daily count below safe: two completions processed at once cannot both see the same count.
+        var previousPoints = await dbContext.Database
+            .SqlQuery<int>($"""
+                SELECT points AS "Value" FROM scoring.user_progress
+                WHERE user_id = {todo.UserId} FOR UPDATE
+                """)
+            .SingleAsync(cancellationToken);
+
+        // 3) Daily limit: the more completions already earned points today, the fewer points the next one earns.
+        //    Penalties and zero-point completions are never reduced (and never counted).
+        if (applyDailyReduction && points > 0 && _settings.DailyReductionTiers.Count > 0)
+        {
+            var completionsToday = await DailyCompletions.CountAsync(dbContext, todo.UserId, now, cancellationToken);
+            var ratio = ScoreCalculator.DailyRatio(completionsToday, _settings.DailyReductionTiers);
+
+            if (ratio < 1.0)
+            {
+                points = ScoreCalculator.ApplyDailyRatio(points, ratio);
+                description = $"{description} (daily limit: {(int)Math.Round(ratio * 100)}% points)";
+            }
+        }
+
+        // 4) One ledger row per (todo, type). Zero rows inserted means it was already recorded.
         var inserted = await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO scoring.score_events (id, user_id, todo_item_id, "type", points, description, created_on_utc)
             VALUES ({Guid.CreateVersion7()}, {todo.UserId}, {todo.Id}, {type}, {points}, {description}, {now})
@@ -125,16 +152,6 @@ internal sealed class ScoreService(
             await transaction.CommitAsync(cancellationToken);
             return;
         }
-
-        // 3) Lock the row first and read the points before the change, so the pushed
-        //    difference is the real delta (the GREATEST(..., 0) clamp can absorb part of a penalty).
-        //    The lock also serializes concurrent changes for the same user.
-        var previousPoints = await dbContext.Database
-            .SqlQuery<int>($"""
-                SELECT points AS "Value" FROM scoring.user_progress
-                WHERE user_id = {todo.UserId} FOR UPDATE
-                """)
-            .SingleAsync(cancellationToken);
 
         await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE scoring.user_progress
