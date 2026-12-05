@@ -13,6 +13,15 @@ public sealed class LevelDefinition
     public int MaxActiveTodos { get; init; }
 }
 
+public sealed class DailyReductionTier
+{
+    /// <summary>The tier applies once this many scored completions already earned points today (UTC day).</summary>
+    public int AfterCompletions { get; init; }
+
+    /// <summary>Share of the points still earned from then on (above 0, below 1).</summary>
+    public double PointsRatio { get; init; }
+}
+
 public sealed class ScoringSettings : IValidatableObject
 {
     public const string SectionName = "Scoring";
@@ -46,11 +55,39 @@ public sealed class ScoringSettings : IValidatableObject
     [Range(0.0, 2.0)]
     public double OverduePenaltyRatio { get; init; }
 
+    /// <summary>
+    /// Fewer points for every scored completion beyond a daily number, so a day full of throwaway todos
+    /// cannot buy a level. Empty means no daily limit.
+    /// </summary>
+    public List<DailyReductionTier> DailyReductionTiers { get; init; } = [];
+
     [Required, MinLength(1)]
     public List<LevelDefinition> Levels { get; init; } = [];
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        DailyReductionTier? previousTier = null;
+
+        foreach (var tier in DailyReductionTiers)
+        {
+            var isValid =
+                tier.AfterCompletions >= 1 &&
+                tier.PointsRatio is > 0 and < 1 &&
+                (previousTier is null ||
+                 (tier.AfterCompletions > previousTier.AfterCompletions &&
+                  tier.PointsRatio < previousTier.PointsRatio));
+
+            if (!isValid)
+            {
+                yield return new ValidationResult(
+                    "Daily reduction tiers must start at 1 or more completions, use a ratio above 0 and below 1, " +
+                    "and get stricter one after another (more completions, lower ratio).",
+                    [nameof(DailyReductionTiers)]);
+            }
+
+            previousTier = tier;
+        }
+
         if (Levels.Count == 0)
         {
             yield break; // MinLength already reports it

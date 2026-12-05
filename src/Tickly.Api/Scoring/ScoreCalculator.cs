@@ -78,5 +78,28 @@ internal static class ScoreCalculator
     public static LevelDefinition? NextLevel(int level, IReadOnlyList<LevelDefinition> levels) =>
         levels.OrderBy(l => l.Level).FirstOrDefault(l => l.Level > level);
 
+    /// <summary>
+    /// The share of the points the next completion earns, given how many already earned points today.
+    /// With tiers 5 -> 50% and 10 -> 25%: completions 1-5 earn 100%, 6-10 earn 50%, the rest 25%.
+    /// </summary>
+    public static double DailyRatio(int completionsToday, IReadOnlyList<DailyReductionTier> tiers)
+    {
+        var ratio = 1.0;
+
+        foreach (var tier in tiers.OrderBy(t => t.AfterCompletions))
+        {
+            if (completionsToday >= tier.AfterCompletions)
+            {
+                ratio = tier.PointsRatio;
+            }
+        }
+
+        return ratio;
+    }
+
+    /// <summary>A reduced completion still earns at least 1 point, so the history never shows "+0" with a reason.</summary>
+    public static int ApplyDailyRatio(int points, double ratio) =>
+        points <= 0 || ratio >= 1.0 ? points : Math.Max(1, Round(points * ratio));
+
     private static int Round(double value) => (int)Math.Round(value, MidpointRounding.AwayFromZero);
 }
