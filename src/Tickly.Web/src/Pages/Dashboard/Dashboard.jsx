@@ -144,6 +144,13 @@ export default function Dashboard() {
           <p className="muted">
             {progress ? `${progress.points} points${toNext ? ` · ${progress.pointsToNextLevel} to level ${progress.nextLevel}` : ' · top level'}` : 'Loading…'}
           </p>
+          {progress?.fullPointsPerDay != null && (
+            <p className="muted tile-daily" title="Scored todos you complete today earn full points up to the daily limit, and less after it. The day follows UTC.">
+              {progress.completionsToday < progress.fullPointsPerDay
+                ? `${progress.completionsToday}/${progress.fullPointsPerDay} full-point todos today`
+                : `Daily limit reached · next ones earn ${Math.round(progress.dailyPointsRatio * 100)}%`}
+            </p>
+          )}
         </section>
 
         <section className="tile tile-stat tone-amber" style={{ '--i': 1 }}>

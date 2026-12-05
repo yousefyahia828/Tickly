@@ -265,7 +265,7 @@ const routes = [
   ['get', /^\/progress$/, ({ config }) => {
     const user = currentUser(config);
     const level = levelOf(user.points);
-    return ok({ level, points: user.points, nextLevel: level + 1, pointsToNextLevel: level * 100 - user.points, activeTodos: activeCount(user), maxActiveTodos: maxActive(level) });
+    return ok({ level, points: user.points, nextLevel: level + 1, pointsToNextLevel: level * 100 - user.points, activeTodos: activeCount(user), maxActiveTodos: maxActive(level), completionsToday: 3, fullPointsPerDay: 5, dailyPointsRatio: 1 });
   }],
 
   // todos
