@@ -5,11 +5,27 @@ export const formatDate = (s) =>
   s ? new Date(asUtc(s)).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
 
 const pad = (n) => String(n).padStart(2, '0');
-// ISO/UTC -> value for <input type="datetime-local"> (local time)
-export const toLocalInput = (s) => {
-  const d = s ? new Date(asUtc(s)) : new Date(Date.now() + 24 * 3600 * 1000);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const localValue = (d) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+// A moment `ms` from now, rounded UP to the minute: the picker drops the seconds,
+// and rounding down would put the value earlier than what was asked for.
+export const localInputAt = (ms, from = Date.now()) => localValue(new Date(Math.ceil((from + ms) / 60000) * 60000));
+// ISO/UTC -> value for <input type="datetime-local"> (local time). No argument = tomorrow, same time.
+export const toLocalInput = (s) => (s ? localValue(new Date(asUtc(s))) : localInputAt(24 * 3600 * 1000));
+
+// Mirror of Todos / Scoring settings in appsettings.json, only used to warn early and to set the picker's `min`.
+// The server stays the authority: it applies the same limits (with the same grace) on its side.
+export const DUE_RULES = {
+  minMs: 5 * 60 * 1000,
+  toleranceMs: 30 * 1000,
+  scoredMinMs: 6 * 3600 * 1000,
+  scoredToleranceMs: 300 * 1000,
 };
+// The shortest time from now a due date may have (grace included), for scored or plain todos.
+export const minDueFromNowMs = (scored) =>
+  scored ? DUE_RULES.scoredMinMs - DUE_RULES.scoredToleranceMs : DUE_RULES.minMs - DUE_RULES.toleranceMs;
+export const dueRuleMessage = (scored) =>
+  scored ? 'Scored todos need a due date at least 6 hours from now.' : 'Due date must be at least 5 minutes from now.';
 // <input type="datetime-local"> value -> ISO UTC string
 export const fromLocalInput = (v) => (v ? new Date(v).toISOString() : null);
 

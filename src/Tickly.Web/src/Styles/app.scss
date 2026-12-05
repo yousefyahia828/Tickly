@@ -153,6 +153,7 @@ body { user-select: auto; }
 /* ---------- fields ---------- */
 .field { display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .field span, .field > label { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+.field-hint { margin: 0; font-size: 0.76rem; line-height: 1.35; color: var(--text-muted); }
 .field-error { margin: 0; font-size: 0.78rem; line-height: 1.35; color: #ffb4b4; user-select: text; }
 .field.has-error input, .field.has-error textarea, .field.has-error select { border-color: rgba(255, 90, 90, 0.6); }
 .field.has-error input:focus, .field.has-error textarea:focus, .field.has-error select:focus { box-shadow: 0 0 0 3px rgba(255, 90, 90, 0.18); }

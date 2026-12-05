@@ -5,7 +5,8 @@ import { errorMessage } from '../../api/client';
 import useFormErrors from '../../hooks/useFormErrors';
 import FormField from '../Form/FormField';
 import { controlProps } from '../Form/controlProps';
-import { fromLocalInput, toLocalInput } from '../../utils';
+import useNow from '../../hooks/useNow';
+import { dueRuleMessage, fromLocalInput, localInputAt, minDueFromNowMs, toLocalInput } from '../../utils';
 import Modal from '../Modal';
 import Select from '../ui/Select';
 
@@ -20,6 +21,8 @@ export default function TodoModal({ todo, onClose, onSaved }) {
   const [busy, setBusy] = useState(false);
   const { message: error, fields, apply, clear, clearField } = useFormErrors();
   const [loadError, setLoadError] = useState('');
+  const [dueError, setDueError] = useState('');
+  const now = useNow(); // the picker's `min` moves forward with the clock while the modal stays open
 
   useEffect(() => {
     if (!editing) return;
@@ -36,7 +39,12 @@ export default function TodoModal({ todo, onClose, onSaved }) {
 
   const submit = async (e) => {
     e.preventDefault();
-    setBusy(true); clear(); setLoadError('');
+    // Checked against the clock at the moment of sending, not the moment the modal opened.
+    if (!editing && new Date(form.due).getTime() < Date.now() + minDueFromNowMs(form.isScored)) {
+      setDueError(dueRuleMessage(form.isScored));
+      return;
+    }
+    setBusy(true); clear(); setLoadError(''); setDueError('');
     try {
       const base = { title: form.title.trim(), description: form.description.trim() };
       if (editing) await todosApi.update(todo.id, base);
@@ -63,8 +71,11 @@ export default function TodoModal({ todo, onClose, onSaved }) {
             <div className="field"><span>Priority</span>
               <Select label="Priority" value={form.priority} onChange={(v) => setForm((f) => ({ ...f, priority: v }))} options={PRIORITY_OPTIONS} />
             </div>
-            <FormField id="due" label="Due" error={fields.dueOnUtc}>
-              <input {...controlProps('due', fields.dueOnUtc)} required type="datetime-local" value={form.due} onChange={set('due', 'dueOnUtc')} />
+            <FormField id="due" label="Due" error={fields.dueOnUtc || dueError}
+              hint={form.isScored ? 'Scored todos need at least 6 hours.' : 'At least 5 minutes from now.'}>
+              <input {...controlProps('due', fields.dueOnUtc || dueError)} required type="datetime-local" value={form.due}
+                min={localInputAt(minDueFromNowMs(form.isScored), now)}
+                onChange={(e) => { setDueError(''); set('due', 'dueOnUtc')(e); }} />
             </FormField>
           </div>
         )}
