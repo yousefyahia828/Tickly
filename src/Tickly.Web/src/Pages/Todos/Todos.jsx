@@ -31,7 +31,7 @@ const DIRECTION_OPTIONS = [{ value: '', label: 'Direction' }, { value: 'Asc', la
 const SCORING_OPTIONS = [
   { value: '', label: 'All todos' }, { value: 'true', label: 'Scored', tone: 'green' }, { value: 'false', label: 'No points', tone: 'neutral' },
 ];
-// "Today" and "Next 7 days" are worked out in the browser's time zone and sent to the API as a UTC range,
+// "Today", "Tomorrow" and "Next 7 days" are worked out in the browser's time zone and sent to the API as a UTC range,
 // so the server never has to guess what day it is for the user. Only the name lives in the URL, which means
 // an old link still means "today" tomorrow.
 const dueRange = (name) => {
@@ -39,6 +39,11 @@ const dueRange = (name) => {
   const to = new Date(from);
   if (name === 'today') {
     from.setHours(0, 0, 0, 0);
+    to.setTime(from.getTime());
+    to.setDate(to.getDate() + 1);
+  } else if (name === 'tomorrow') {
+    from.setHours(0, 0, 0, 0);
+    from.setDate(from.getDate() + 1);
     to.setTime(from.getTime());
     to.setDate(to.getDate() + 1);
   } else if (name === 'week') {
@@ -114,6 +119,7 @@ export default function Todos() {
   const quickFilters = [
     { label: 'All', on: !get('due') && get('status') !== 'Overdue', change: { due: '', status: keepStatus } },
     { label: 'Today', on: get('due') === 'today', change: { due: 'today', status: keepStatus } },
+    { label: 'Tomorrow', on: get('due') === 'tomorrow', change: { due: 'tomorrow', status: keepStatus } },
     { label: 'Next 7 days', on: get('due') === 'week', change: { due: 'week', status: keepStatus } },
     { label: 'Overdue', on: get('status') === 'Overdue', change: { due: '', status: 'Overdue' } },
   ];
