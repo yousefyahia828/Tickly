@@ -148,6 +148,16 @@ All values live in `appsettings.json` under `Scoring` and can be changed without
 | 4 | 700 | 60 |
 | 5 | 1500 | 100 |
 
+**Daily limit.** To keep a level a sign of real effort, the points of scored completions shrink as the day fills up. The day follows UTC, and clearing the history does not reset it.
+
+| Scored completions earning points today | Points earned |
+| :---: | :---: |
+| 1st to 5th | 100% |
+| 6th to 10th | 50% |
+| 11th and after | 25% |
+
+The tiers live in `Scoring:DailyReductionTiers` (an empty list switches the limit off). Overdue penalties are never reduced, and the dashboard shows how many full-point todos are left for the day.
+
 Scored todos are locked while they are active, so points cannot be farmed by editing them. A todo never earns points twice, even if it is reopened.
 
 ## Tech stack
