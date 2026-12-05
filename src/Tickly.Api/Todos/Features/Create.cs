@@ -46,9 +46,14 @@ public static class Create
 
 			var scoring = scoringSettingsOptions.Value;
 
+			// The window minus the grace: what the user needs to leave between "now" and the due date
+			var scoredMinimumWindow =
+				TimeSpan.FromHours(scoring.ScoredMinimumDueWindowHours) -
+				TimeSpan.FromSeconds(todoSettingsOptions.Value.ScoredDueDateToleranceInSeconds);
+
 			// Scored todos need a long due window
 			RuleFor(x => x.DueOnUtc)
-				.Must(due => due - dateTimeProvider.UtcNow >= TimeSpan.FromHours(scoring.ScoredMinimumDueWindowHours))
+				.Must(due => due - dateTimeProvider.UtcNow >= scoredMinimumWindow)
 				.When(x => x.IsScored)
 				.WithMessage($"Scored todos need a due date at least {scoring.ScoredMinimumDueWindowHours} hours from now");
 		}
