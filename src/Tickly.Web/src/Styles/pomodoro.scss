@@ -35,7 +35,25 @@
   &:disabled { cursor: default; }
 }
 
-@media (max-width: 720px) {
-  .focus-pill { max-width: 100%; }
-  .focus-pill .focus-label { display: none; }
+// Wide screens: the countdown sits between the nav and the level pill.
+@media (min-width: 761px) {
+  .focus-pill { margin-left: auto; }
+  .focus-pill + .topbar-right { margin-left: 12px; }
+}
+
+// Phones: the countdown gets a full-width strip under the nav instead of squeezing between the level pill
+// and the avatar, so the todo title stays readable and the cancel button is easy to hit.
+@media (max-width: 760px) {
+  .focus-pill {
+    order: 4; flex: 1 1 100%; max-width: 100%; margin-left: 0; gap: 10px;
+    padding: 6px 6px 6px 14px; font-size: 0.9rem;
+
+    &::before { background: color-mix(in srgb, var(--lamp-accent) 20%, transparent); }
+    svg { width: 16px; height: 16px; }
+    .focus-time { font-size: 1.05rem; }
+    .focus-label { flex: 1; min-width: 0; font-size: 0.86rem; }
+    .icon-btn { width: 34px; height: 34px; margin-left: auto; }
+    .icon-btn svg { width: 14px; height: 14px; }
+    &.is-break::before { background: rgba(111, 220, 155, 0.18); }
+  }
 }

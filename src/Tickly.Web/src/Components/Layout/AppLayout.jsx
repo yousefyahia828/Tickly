@@ -29,8 +29,8 @@ function Header() {
         <NavLink to="/todos">Todos</NavLink>
         <NavLink to="/history">History</NavLink>
       </nav>
+      <FocusBar />
       <div className="topbar-right">
-        <FocusBar />
         {progress && (
           <span className="level-pill" title={`${progress.points} points`}>
             Level <CountUp value={progress.level} duration={500} /> · <CountUp value={progress.points} duration={600} /> pts
