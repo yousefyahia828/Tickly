@@ -136,7 +136,8 @@ All values live in `appsettings.json` under `Scoring` and can be changed without
 | Completed on time | Base points **plus** an early bonus of up to **+100%**, shrinking as the due date approaches |
 | Completed late | **50%** of the base points |
 | Becomes overdue (scored todo) | **-50%** of the base points |
-| Minimum due window for a scored todo | **24 hours** from creation |
+| Minimum due window for a plain todo | **5 minutes** from now (30 seconds of grace) |
+| Minimum due window for a scored todo | **6 hours** from now (5 minutes of grace) |
 | Anti-abuse | Completing a scored todo within **60 minutes** of creating it earns nothing |
 
 | Level | Points required | Max active todos |
