@@ -44,14 +44,14 @@ function VerifyBanner({ email }) {
   );
 }
 
-function Ring({ value, max }) {
+function Ring({ value, max, label }) {
   const [drawn, setDrawn] = useState(false);
   useEffect(() => { const raf = requestAnimationFrame(() => setDrawn(true)); return () => cancelAnimationFrame(raf); }, []);
   const radius = 36;
   const circ = 2 * Math.PI * radius;
   const pct = max > 0 ? Math.min(1, value / max) : 0;
   return (
-    <div className="ring" role="img" aria-label={`${value} of ${max} active todo slots used`}>
+    <div className="ring" role="img" aria-label={label ?? `${value} of ${max} active todo slots used`}>
       <svg viewBox="0 0 88 88" aria-hidden="true">
         <circle className="ring-track" cx="44" cy="44" r={radius} />
         <circle className="ring-fill" cx="44" cy="44" r={radius} strokeDasharray={`${drawn ? pct * circ : 0} ${circ}`} />
@@ -123,6 +123,11 @@ export default function Dashboard() {
 
   const today = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
   const toNext = progress?.nextLevel != null && progress?.pointsToNextLevel != null;
+  // The daily-limit card exists only while the server has a daily limit configured (assumed on until progress loads)
+  const hasDaily = progress ? progress.fullPointsPerDay != null : true;
+  const dailyUsed = progress?.completionsToday ?? 0;
+  const dailyMax = progress?.fullPointsPerDay ?? 0;
+  const dailyReached = Boolean(progress) && dailyUsed >= dailyMax;
 
   return (
     <>
@@ -137,20 +142,13 @@ export default function Dashboard() {
       {!user.emailVerified && <VerifyBanner email={user.email} />}
       {error && <p className="form-error" role="alert">{error}</p>}
 
-      <div className="bento">
+      <div className={`bento${hasDaily ? ' bento-stats' : ''}`}>
         <section className="tile tile-stat tone-green" style={{ '--i': 0 }}>
           <p className="tile-label"><Icon name="star" /> Level</p>
           <p className="tile-big">{progress ? <CountUp value={progress.level} /> : '–'}</p>
           <p className="muted">
             {progress ? `${progress.points} points${toNext ? ` · ${progress.pointsToNextLevel} to level ${progress.nextLevel}` : ' · top level'}` : 'Loading…'}
           </p>
-          {progress?.fullPointsPerDay != null && (
-            <p className="muted tile-daily" title="Scored todos you complete today earn full points up to the daily limit, and less after it. The day follows UTC.">
-              {progress.completionsToday < progress.fullPointsPerDay
-                ? `${progress.completionsToday}/${progress.fullPointsPerDay} full-point todos today`
-                : `Daily limit reached · next ones earn ${Math.round(progress.dailyPointsRatio * 100)}%`}
-            </p>
-          )}
         </section>
 
         <section className="tile tile-stat tone-amber" style={{ '--i': 1 }}>
@@ -164,7 +162,22 @@ export default function Dashboard() {
           <p className="muted">{unread === 0 ? 'You are all caught up' : 'Open notifications'}</p>
         </Link>
 
-        <button type="button" className="tile tile-add" style={{ '--i': 3 }} onClick={() => setModal({ type: 'create' })}>
+        {hasDaily && (
+          <section className={`tile tile-stat ${dailyReached ? 'tone-amber' : 'tone-green'}`} style={{ '--i': 3 }}
+            title="Scored todos you complete today earn full points up to the daily limit, and less after it. The day follows UTC.">
+            <p className="tile-label"><Icon name="calendar" /> Full points today</p>
+            {progress
+              ? <Ring value={Math.min(dailyUsed, dailyMax)} max={dailyMax} label={`${Math.min(dailyUsed, dailyMax)} of ${dailyMax} full-point todos used today`} />
+              : <p className="tile-big">–</p>}
+            <p className="muted">
+              {!progress ? 'Loading…'
+                : dailyReached ? `Limit reached · next ones earn ${Math.round(progress.dailyPointsRatio * 100)}%`
+                : `${dailyMax - dailyUsed} left at full points`}
+            </p>
+          </section>
+        )}
+
+        <button type="button" className="tile tile-add" style={{ '--i': hasDaily ? 4 : 3 }} onClick={() => setModal({ type: 'create' })}>
           <span className="tile-add-icon"><Icon name="plus" /></span>
           <span>Add a todo</span>
         </button>

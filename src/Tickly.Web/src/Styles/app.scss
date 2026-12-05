@@ -269,8 +269,15 @@ select option { background: #161920; }
 /* ---------- dashboard bento tiles ---------- */
 .bento { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
 .bento-lists { grid-template-columns: repeat(3, 1fr); align-items: start; }
+.bento-stats { grid-template-columns: repeat(5, 1fr); }
+@media (max-width: 1180px) {
+  .bento-stats { grid-template-columns: repeat(3, 1fr); }
+  .bento-stats .tile-add { grid-column: span 2; }
+}
 @media (max-width: 980px) {
   .bento { grid-template-columns: repeat(2, 1fr); }
+  .bento-stats { grid-template-columns: repeat(2, 1fr); }
+  .bento-stats .tile-add { grid-column: 1 / -1; min-height: 100px; flex-direction: row; }
   .bento-lists { grid-template-columns: repeat(2, 1fr); }
   .bento-lists > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
