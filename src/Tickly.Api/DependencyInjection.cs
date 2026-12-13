@@ -167,6 +167,15 @@ public static class DependencyInjection
                         ValidAudience = configuration["Jwt:Audience"],
                         ClockSkew = TimeSpan.Zero
                     };
+                    o.Events.OnMessageReceived = context =>
+                    {
+                        if (context.Request.Path.StartsWithSegments("/hubs"))
+                        {
+                            context.Token = context.Request.Query["access_token"];
+                        }
+
+                        return Task.CompletedTask;
+                    };
                 });
 
             services.AddHttpContextAccessor();
