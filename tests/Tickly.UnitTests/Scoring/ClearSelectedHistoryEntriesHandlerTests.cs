@@ -29,6 +29,7 @@ public sealed class ClearSelectedHistoryEntriesHandlerTests : BaseHandlerTest
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
+        result.Value.ClearedCount.ShouldBe(2);
         (await context.ScoreEvents.FindAsync(deleted1.Id))!.HiddenOnUtc.ShouldNotBeNull();
         (await context.ScoreEvents.FindAsync(deleted2.Id))!.HiddenOnUtc.ShouldNotBeNull();
         (await context.ScoreEvents.FindAsync(kept.Id))!.HiddenOnUtc.ShouldBeNull();
@@ -55,6 +56,7 @@ public sealed class ClearSelectedHistoryEntriesHandlerTests : BaseHandlerTest
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
+        result.Value.ClearedCount.ShouldBe(1);
         (await context.ScoreEvents.FindAsync(othersEvent.Id))!.HiddenOnUtc.ShouldBeNull();
         (await context.ScoreEvents.FindAsync(ownEvent.Id))!.HiddenOnUtc.ShouldNotBeNull();
     }
@@ -73,6 +75,7 @@ public sealed class ClearSelectedHistoryEntriesHandlerTests : BaseHandlerTest
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
+        result.Value.ClearedCount.ShouldBe(0);
     }
 
     [Fact]
@@ -90,6 +93,63 @@ public sealed class ClearSelectedHistoryEntriesHandlerTests : BaseHandlerTest
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
+        result.Value.ClearedCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Handle_Should_NotCountEntriesThatAreAlreadyHidden()
+    {
+        // Arrange
+        await using var context = CreateDbContext();
+        var userId = await SeedUserAsync(context);
+        var entry = await SeedScoreEventAsync(context, userId, "entry");
+        var handler = new ClearSelectedHistoryEntries.Handler(context, Clock());
+        var command = new ClearSelectedHistoryEntries.Command(userId, [entry.Id]);
+
+        // Act
+        var first = await handler.Handle(command, CancellationToken.None);
+        var second = await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        first.Value.ClearedCount.ShouldBe(1);
+        second.Value.ClearedCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Handle_Should_CountARepeatedIdOnce()
+    {
+        // Arrange
+        await using var context = CreateDbContext();
+        var userId = await SeedUserAsync(context);
+        var entry = await SeedScoreEventAsync(context, userId, "entry");
+        var handler = new ClearSelectedHistoryEntries.Handler(context, Clock());
+
+        // Act
+        var result = await handler.Handle(
+            new ClearSelectedHistoryEntries.Command(userId, [entry.Id, entry.Id]),
+            CancellationToken.None);
+
+        // Assert
+        result.Value.ClearedCount.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Handle_Should_IgnoreAnEmptyGuid()
+    {
+        // Arrange
+        await using var context = CreateDbContext();
+        var userId = await SeedUserAsync(context);
+        await SeedScoreEventAsync(context, userId, "entry");
+        var handler = new ClearSelectedHistoryEntries.Handler(context, Clock());
+
+        // Act
+        var result = await handler.Handle(
+            new ClearSelectedHistoryEntries.Command(userId, [Guid.Empty]),
+            CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ClearedCount.ShouldBe(0);
     }
 
     private static IDateTimeProvider Clock()
