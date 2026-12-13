@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import useNow from '../../hooks/useNow';
+import useDueCountdown from '../../hooks/useDueCountdown';
 import { burst } from '../../effects';
 import { dueIn, formatDate, statusLabel } from '../../utils';
 import Icon from '../Icon';
@@ -8,8 +8,8 @@ import Menu from '../ui/Menu';
 // One todo line. Handlers are optional: only the actions you pass are shown.
 export default function TodoRow({ todo, onComplete, onReopen, onEdit, onChangePriority, onReschedule, onDelete, onFocus, focusing = false, compact = false, index = 0 }) {
   const [leaving, setLeaving] = useState(false);
-  useNow(); // shared once-a-minute tick: the due label and the overdue state refresh without a reload
   const done = todo.isCompleted || todo.status === 'Completed';
+  useDueCountdown(todo.dueOnUtc, !done); // wakes this row exactly when its due label changes, including the due instant
   const due = dueIn(todo.dueOnUtc);
   // The server flips the status when its overdue job runs; show it as soon as the due time passes.
   const status = !done && due.late ? 'Overdue' : todo.status;
