@@ -196,7 +196,7 @@ export default function Todos() {
       {(modal?.type === 'create' || modal?.type === 'edit') && <TodoModal todo={modal.todo} onClose={() => setModal(null)} onSaved={refresh} />}
       {modal?.type === 'reschedule' && (
         <DateDialog title="Change due date" confirmLabel="Save date" initial={modal.todo.dueOnUtc} onClose={() => setModal(null)}
-          onConfirm={async (iso) => { await todosApi.reschedule(modal.todo.id, iso); toast.success('Due date updated'); refresh(); }} />
+          onConfirm={async (due) => { await todosApi.reschedule(modal.todo.id, due); toast.success('Due date updated'); refresh(); }} />
       )}
       {modal?.type === 'priority' && (
         <PriorityDialog todo={modal.todo} onClose={() => setModal(null)}
@@ -205,7 +205,7 @@ export default function Todos() {
       {modal?.type === 'reopen' && (
         <DateDialog title="Reopen todo" confirmLabel="Reopen" optional onClose={() => setModal(null)}
           note={modal.todo.isScored !== false ? 'This todo already earned its points. Reopening it does not change them, and it will not earn points again.' : undefined}
-          onConfirm={async (iso) => { await todosApi.reopen(modal.todo.id, iso); toast.success('Todo reopened'); refresh(); }} />
+          onConfirm={async (due) => { await todosApi.reopen(modal.todo.id, due); toast.success('Todo reopened'); refresh(); }} />
       )}
       {modal?.type === 'clear-completed' && (
         <Modal title="Clear completed todos" onClose={() => setModal(null)} narrow>

@@ -194,7 +194,7 @@ export default function Dashboard() {
       {modal?.type === 'reschedule' && (
         <DateDialog title="Change due date" confirmLabel="Save date" initial={modal.todo.dueOnUtc}
           onClose={() => setModal(null)}
-          onConfirm={async (iso) => { await todosApi.reschedule(modal.todo.id, iso); toast.success('Due date updated'); setModal(null); refresh(); }} />
+          onConfirm={async (due) => { await todosApi.reschedule(modal.todo.id, due); toast.success('Due date updated'); setModal(null); refresh(); }} />
       )}
     </>
   );
