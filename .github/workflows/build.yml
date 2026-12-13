@@ -13,7 +13,8 @@ env:
 jobs:
     backend-build:
         runs-on: ubuntu-latest
-
+        env:
+          ShouldRunNpmInstall: "false"
         steps:
             - uses: actions/checkout@v4
 
