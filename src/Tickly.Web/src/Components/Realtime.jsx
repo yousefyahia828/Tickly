@@ -9,10 +9,36 @@ import { useAppData } from '../context/AppDataContext';
 import { confettiRain } from '../effects';
 import { readNotificationBody } from '../utils';
 
+// The access token lives 15 minutes and is normally refreshed only after a 401, but a hub connection never
+// makes a normal request. So read the expiry from the JWT and refresh ahead of time for every (re)connect.
+const REFRESH_MARGIN_MS = 30_000;
+const tokenExpiresInMs = (token) => {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return payload.exp * 1000 - Date.now();
+  } catch {
+    return 0;
+  }
+};
+const freshToken = async () => {
+  const current = tokenStore.get();
+  if (current && tokenExpiresInMs(current) > REFRESH_MARGIN_MS) return current;
+  try { return await refreshAccessToken(); } catch { return current ?? ''; }
+};
+
+// Never give up: quick retries first, then every 30 s until the connection is back.
+const RETRY_DELAYS_MS = [0, 2000, 5000, 10000];
+const retryPolicy = {
+  nextRetryDelayInMilliseconds: ({ previousRetryCount }) => RETRY_DELAYS_MS[previousRetryCount] ?? 30000,
+};
+
+// While a hub is down the unread badge is re-fetched this often instead of waiting for the 2 minute safety net.
+const FALLBACK_POLL_MS = 15_000;
+
 const buildHub = (url) =>
   new signalR.HubConnectionBuilder()
-    .withUrl(url, { accessTokenFactory: () => tokenStore.get() ?? '' })
-    .withAutomaticReconnect([0, 2000, 5000, 10000, 20000])
+    .withUrl(url, { accessTokenFactory: freshToken })
+    .withAutomaticReconnect(retryPolicy)
     .configureLogging(signalR.LogLevel.Warning)
     .build();
 
