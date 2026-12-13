@@ -178,3 +178,15 @@ export function dueIn(s) {
     : d ? `${d}d${h ? ` ${h}h` : ''}` : h ? `${h}h${m ? ` ${m}m` : ''}` : `${m}m`;
   return { late, text: late ? `overdue by ${span}` : `in ${span}`, soon: !late && diff < 24 * 3600 * 1000 };
 }
+
+// Applies a change announced by one notification list (the bell or the page) to another list's items, so both
+// always show the same state. Applying the same change twice is harmless.
+export function applyNotificationChange(items, change) {
+  switch (change.type) {
+    case 'read': return items.map((x) => (change.ids.includes(x.id) ? { ...x, isRead: true } : x));
+    case 'readAll': return items.map((x) => ({ ...x, isRead: true }));
+    case 'remove': return items.filter((x) => !change.ids.includes(x.id));
+    case 'clear': return [];
+    default: return items;
+  }
+}

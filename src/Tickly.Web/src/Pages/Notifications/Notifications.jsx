@@ -10,7 +10,7 @@ import Modal from '../../Components/Modal';
 import SelectionBar from '../../Components/SelectionBar';
 import useSelection, { selectableProps } from '../../hooks/useSelection';
 import { typeMeta } from '../../notificationMeta';
-import { asUtc, dueText, readNotificationBody, timeAgo } from '../../utils';
+import { applyNotificationChange, asUtc, dueText, readNotificationBody, timeAgo } from '../../utils';
 
 const LIMIT = 20;
 
@@ -76,7 +76,7 @@ function Tile({ n, onRead, onDismiss, index, selection }) {
 }
 
 export default function Notifications() {
-  const { unread, refreshUnread, subscribeNotifications, version } = useAppData();
+  const { unread, refreshUnread, subscribeNotifications, subscribeNotificationChanges, announceNotificationChange, version } = useAppData();
   const [items, setItems] = useState([]);
   const [cursor, setCursor] = useState(null);
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -103,6 +103,12 @@ export default function Notifications() {
     setItems((prev) => (prev.some((x) => x.id === n.id) ? prev : [n, ...prev]));
   }), [subscribeNotifications]);
 
+  // Read / dismiss / clear done here or in the bell menu: every change goes through the same announcement,
+  // so this list never disagrees with the bell.
+  useEffect(() => subscribeNotificationChanges((change) => {
+    setItems((prev) => applyNotificationChange(prev, change));
+  }), [subscribeNotificationChanges]);
+
   const groups = useMemo(() => items.reduce((all, item) => {
     const key = dayKey(item.createdOnUtc);
     if (!all.length || all[all.length - 1].key !== key) all.push({ key, label: dayLabel(key), items: [] });
@@ -116,14 +122,14 @@ export default function Notifications() {
   const markRead = async (n) => {
     try {
       await notificationsApi.read(n.id);
-      setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, isRead: true } : x)));
+      announceNotificationChange({ type: 'read', ids: [n.id] });
       refreshUnread();
     } catch (e) { notify.error(e); }
   };
   const markAll = async () => {
     try {
       await notificationsApi.readAll();
-      setItems((prev) => prev.map((x) => ({ ...x, isRead: true })));
+      announceNotificationChange({ type: 'readAll' });
       refreshUnread();
       toast.success('All notifications marked as read');
     } catch (e) { notify.error(e); }
@@ -131,7 +137,7 @@ export default function Notifications() {
   const dismiss = async (n) => {
     try {
       await notificationsApi.dismiss(n.id);
-      setItems((prev) => prev.filter((x) => x.id !== n.id));
+      announceNotificationChange({ type: 'remove', ids: [n.id] });
       if (!n.isRead) refreshUnread();
     } catch (e) { notify.error(e); }
   };
@@ -144,16 +150,16 @@ export default function Notifications() {
       if (confirm.type === 'all') {
         const res = await notificationsApi.clear();
         count = res?.clearedCount ?? 0;
-        setItems([]); setCursor(null);
+        announceNotificationChange({ type: 'clear' }); setCursor(null);
       } else if (confirm.type === 'day') {
         const res = await notificationsApi.clearByDay(dayStart(confirm.key).toISOString(), dayStart(confirm.key, 1).toISOString());
+        announceNotificationChange({ type: 'remove', ids: items.filter((x) => dayKey(x.createdOnUtc) === confirm.key).map((x) => x.id) });
         count = res?.clearedCount ?? 0;
       } else {
         const ids = [...selection.selected];
         const res = await notificationsApi.clearSelected(ids);
         count = res?.clearedCount ?? ids.length;
-        const gone = new Set(ids);
-        setItems((prev) => prev.filter((x) => !gone.has(x.id)));
+        announceNotificationChange({ type: 'remove', ids });
       }
       setConfirm(null);
       selection.exit();

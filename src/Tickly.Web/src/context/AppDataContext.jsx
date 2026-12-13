@@ -13,6 +13,7 @@ export function AppDataProvider({ children }) {
   const [version, setVersion] = useState(0);
   const [lastDelta, setLastDelta] = useState(null);
   const listeners = useRef(new Set());
+  const changeListeners = useRef(new Set());
 
   const refreshProgress = useCallback(
     () => progressApi.get().then(setProgress).catch(() => {}), []);
@@ -36,6 +37,16 @@ export function AppDataProvider({ children }) {
     listeners.current.forEach((fn) => fn(n));
   }, []);
 
+  // Read / dismiss / clear done in one notification list (the bell or the page) is announced here so the other
+  // list updates too. Each change is { type: 'read' | 'remove', ids } | { type: 'readAll' } | { type: 'clear' }.
+  const subscribeNotificationChanges = useCallback((fn) => {
+    changeListeners.current.add(fn);
+    return () => changeListeners.current.delete(fn);
+  }, []);
+  const announceNotificationChange = useCallback((change) => {
+    changeListeners.current.forEach((fn) => fn(change));
+  }, []);
+
   useEffect(() => {
     refreshProgress();
     refreshUnread();
@@ -45,8 +56,8 @@ export function AppDataProvider({ children }) {
   }, [refreshProgress, refreshUnread]);
 
   const value = useMemo(
-    () => ({ progress, unread, version, lastDelta, bump, applyProgress, refreshProgress, refreshUnread, subscribeNotifications, addNotification }),
-    [progress, unread, version, lastDelta, bump, applyProgress, refreshProgress, refreshUnread, subscribeNotifications, addNotification],
+    () => ({ progress, unread, version, lastDelta, bump, applyProgress, refreshProgress, refreshUnread, subscribeNotifications, addNotification, subscribeNotificationChanges, announceNotificationChange }),
+    [progress, unread, version, lastDelta, bump, applyProgress, refreshProgress, refreshUnread, subscribeNotifications, addNotification, subscribeNotificationChanges, announceNotificationChange],
   );
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>;
 }

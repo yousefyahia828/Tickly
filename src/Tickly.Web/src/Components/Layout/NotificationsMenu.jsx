@@ -5,13 +5,13 @@ import { notificationsApi } from '../../api';
 import { useAppData } from '../../context/AppDataContext';
 import { notify } from '../../notify';
 import { typeMeta } from '../../notificationMeta';
-import { readNotificationBody, timeAgo } from '../../utils';
+import { applyNotificationChange, readNotificationBody, timeAgo } from '../../utils';
 import Icon from '../Icon';
 import Dropdown from '../ui/Dropdown';
 
 function Panel({ close }) {
   const navigate = useNavigate();
-  const { unread, refreshUnread, subscribeNotifications } = useAppData();
+  const { unread, refreshUnread, subscribeNotifications, subscribeNotificationChanges, announceNotificationChange } = useAppData();
   const [items, setItems] = useState(null);
 
   useEffect(() => {
@@ -21,16 +21,26 @@ function Panel({ close }) {
   useEffect(() => subscribeNotifications((n) => {
     setItems((prev) => (prev && !prev.some((x) => x.id === n.id) ? [n, ...prev].slice(0, 6) : prev));
   }), [subscribeNotifications]);
+  // Changes made on the notifications page while the panel is open.
+  useEffect(() => subscribeNotificationChanges((change) => {
+    setItems((prev) => (prev ? applyNotificationChange(prev, change) : prev));
+  }), [subscribeNotificationChanges]);
 
   const openItem = async (n) => {
     close('select');
-    if (!n.isRead) { try { await notificationsApi.read(n.id); refreshUnread(); } catch { /* the page shows the state */ } }
+    if (!n.isRead) {
+      try {
+        await notificationsApi.read(n.id);
+        announceNotificationChange({ type: 'read', ids: [n.id] }); // the notifications page may already be open
+        refreshUnread();
+      } catch { /* the page shows the state */ }
+    }
     navigate('/notifications');
   };
   const readAll = async () => {
     try {
       await notificationsApi.readAll();
-      setItems((prev) => prev?.map((x) => ({ ...x, isRead: true })));
+      announceNotificationChange({ type: 'readAll' });
       refreshUnread();
       toast.success('All notifications marked as read');
     } catch (e) { notify.error(e); }
