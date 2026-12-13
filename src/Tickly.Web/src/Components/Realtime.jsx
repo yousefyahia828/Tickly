@@ -152,8 +152,15 @@ export default function Realtime() {
     };
     start(inApp); start(email); start(progressHub);
 
+    // Live pushes are not replayed, so while any hub is not connected keep the unread count fresh by polling.
+    const hubs = [inApp, email, progressHub];
+    const fallbackPoll = setInterval(() => {
+      if (hubs.some((h) => h.state !== signalR.HubConnectionState.Connected)) latest.current.refreshUnread();
+    }, FALLBACK_POLL_MS);
+
     return () => {
       cancelled = true;
+      clearInterval(fallbackPoll);
       timers.forEach(clearTimeout);
       inApp.stop(); email.stop(); progressHub.stop();
     };
