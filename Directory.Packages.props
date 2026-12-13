@@ -4,10 +4,11 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- CQRS -->
-    <PackageVersion Include="Josephan.CQRS.FunctionalResults" Version="1.0.7" />
+    <PackageVersion Include="Josephan.CQRS.FunctionalResults" Version="1.0.8" />
     <!-- Data Access -->
     <PackageVersion Include="Dapper" Version="2.1.89" />
     <PackageVersion Include="EFCore.NamingConventions" Version="10.0.1" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.14" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
     <!-- Entity Framework Core -->
