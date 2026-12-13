@@ -30,7 +30,7 @@ internal sealed class RecurringJobScheduler(
             scheduler,
             "duesoon-job",
             "duesoon-trigger",
-            TimeSpan.FromSeconds(20),
+            TimeSpan.FromSeconds(5),
             workersCount: 1,
             cancellationToken: stoppingToken);
 
@@ -38,7 +38,7 @@ internal sealed class RecurringJobScheduler(
             scheduler,
             "overdue-job",
             "overdue_trigger",
-            TimeSpan.FromSeconds(20),
+            TimeSpan.FromSeconds(5),
             workersCount: 1,
             cancellationToken: stoppingToken);
 
