@@ -164,10 +164,17 @@ export function passwordStrength(pw) {
 }
 
 // "in 2d 4h" / "overdue by 3h" for an open todo's due date.
+// Same rules as the notification titles from the API: the time left is rounded up ("in 5m" until exactly 4m left),
+// the time overdue is rounded down, and anything under a minute reads "less than a minute".
+// The due instant itself counts as overdue (the overdue job uses due_on_utc <= now).
 export function dueIn(s) {
   const diff = new Date(asUtc(s)).getTime() - Date.now();
-  const mins = Math.max(1, Math.round(Math.abs(diff) / 60000));
+  const late = diff <= 0;
+  const abs = Math.abs(diff);
+  const underAMinute = late ? abs < 60000 : diff <= 60000;
+  const mins = late ? Math.floor(abs / 60000) : Math.ceil(abs / 60000);
   const d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60;
-  const span = d ? `${d}d${h ? ` ${h}h` : ''}` : h ? `${h}h${m ? ` ${m}m` : ''}` : `${m}m`;
-  return { late: diff < 0, text: diff < 0 ? `overdue by ${span}` : `in ${span}`, soon: diff >= 0 && diff < 24 * 3600 * 1000 };
+  const span = underAMinute ? 'less than a minute'
+    : d ? `${d}d${h ? ` ${h}h` : ''}` : h ? `${h}h${m ? ` ${m}m` : ''}` : `${m}m`;
+  return { late, text: late ? `overdue by ${span}` : `in ${span}`, soon: !late && diff < 24 * 3600 * 1000 };
 }
