@@ -1,24 +1,23 @@
 import { useState } from 'react';
 import { errorMessage } from '../../api/client';
-import useNow from '../../hooks/useNow';
-import { dueRuleMessage, fromLocalInput, localInputAt, minDueFromNowMs, toLocalInput } from '../../utils';
+import { dueToPayload, initialDue, validateDue } from '../../utils';
 import Modal from '../Modal';
+import DueInput from './DueInput';
 
-// Pick a due date. With optional=true an empty date is allowed (reopen keeps the old one).
+// Pick a due date: "in 3 hours" or an exact date. With optional=true the todo can keep its old date (reopen).
+// onConfirm receives what the API takes: { dueOnUtc, dueInMinutes } with one of them set (or both null to keep).
 export default function DateDialog({ title, confirmLabel, initial, optional = false, note, onConfirm, onClose }) {
-  const [value, setValue] = useState(optional ? '' : toLocalInput(initial));
+  const [due, setDue] = useState(() => initialDue({ initial, allowKeep: optional }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const now = useNow(); // keeps the picker's `min` moving while the dialog stays open
 
   const submit = async (e) => {
     e.preventDefault();
-    if (value && new Date(value).getTime() < Date.now() + minDueFromNowMs(false)) {
-      setError(dueRuleMessage(false));
-      return;
-    }
+    // Checked against the clock at the moment of sending, not the moment the dialog opened.
+    const message = validateDue(due, false);
+    if (message) { setError(message); return; }
     setBusy(true); setError('');
-    try { await onConfirm(fromLocalInput(value)); }
+    try { await onConfirm(dueToPayload(due)); }
     catch (err) { setError(errorMessage(err)); setBusy(false); }
   };
 
@@ -26,11 +25,7 @@ export default function DateDialog({ title, confirmLabel, initial, optional = fa
     <Modal title={title} onClose={onClose} narrow>
       <form className="stack" onSubmit={submit}>
         {note && <p className="muted">{note}</p>}
-        <label className="field"><span>{optional ? 'New due date (optional)' : 'Due date'}</span>
-          <input type="datetime-local" required={!optional} value={value}
-            min={localInputAt(minDueFromNowMs(false), now)}
-            onChange={(e) => { setError(''); setValue(e.target.value); }} /></label>
-        {error && <p className="form-error" role="alert">{error}</p>}
+        <DueInput value={due} onChange={(next) => { setError(''); setDue(next); }} allowKeep={optional} error={error} />
         <div className="modal-actions">
           <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
           <button type="submit" className="btn primary" disabled={busy}>{confirmLabel}</button>

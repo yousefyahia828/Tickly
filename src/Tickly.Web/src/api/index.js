@@ -46,8 +46,9 @@ export const todosApi = {
   changePriority: (id, priority) => api.put(`/todos/${id}/priority`, { priority }),
   remove: (id) => api.delete(`/todos/${id}`),
   complete: (id) => api.post(`/todos/${id}/complete`),
-  reopen: (id, dueOnUtc = null) => api.post(`/todos/${id}/reopen`, { dueOnUtc }),
-  reschedule: (id, dueOnUtc) => api.put(`/todos/${id}/due-date`, { dueOnUtc }),
+  // `due` is { dueOnUtc, dueInMinutes }: one of them set, or both null on reopen to keep the old date
+  reopen: (id, due = { dueOnUtc: null, dueInMinutes: null }) => api.post(`/todos/${id}/reopen`, due),
+  reschedule: (id, due) => api.put(`/todos/${id}/due-date`, due),
   clearCompleted: () => api.post('/todos/clear-completed').then(data),
 };
 
@@ -55,8 +56,9 @@ export const progressApi = {
   get: () => api.get('/progress').then(data),
   history: (params) => api.get('/progress/history', { params: clean(params) }).then(data),
   clearHistory: () => api.post('/progress/history/clear').then(data),
-  clearHistoryByDay: (date) => api.post(`/progress/history/clear-by-day/${encodeURIComponent(date)}`).then(data),
-  deleteSelectedHistory: (ids) => api.post('/progress/history/delete-selected', { ids }),
+  // A day is a range of instants: [fromUtc, toUtc)
+  clearHistoryByDay: (fromUtc, toUtc) => api.post('/progress/history/clear-by-day', { fromUtc, toUtc }).then(data),
+  clearSelectedHistory: (ids) => api.post('/progress/history/clear-selected', { ids }).then(data),
 };
 
 export const FOCUS_MINUTES = [15, 25, 45, 60];
@@ -77,4 +79,7 @@ export const notificationsApi = {
   readAll: () => api.post('/notifications/read-all').then(data),
   dismiss: (id) => api.delete(`/notifications/${id}`),
   clear: () => api.post('/notifications/clear').then(data),
+  clearSelected: (ids) => api.post('/notifications/clear-selected', { ids }).then(data),
+  // A day is a range of instants: [fromUtc, toUtc)
+  clearByDay: (fromUtc, toUtc) => api.post('/notifications/clear-by-day', { fromUtc, toUtc }).then(data),
 };

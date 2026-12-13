@@ -64,7 +64,11 @@ public static class Update
                 ISender sender,
                 CancellationToken cancellationToken) =>
             {
-                var command = request.ToCommand(userContext.UserId, id);
+                var command = new Command(
+                    userContext.UserId,
+                    id,
+                    request.Title,
+                    request.Description);
 
                 var result = await sender.Send(command, cancellationToken);
 

@@ -6,7 +6,9 @@ namespace Tickly.Api.Todos.Features;
 
 public static class Reschedule
 {
-    public sealed record Request(DateTime DueOnUtc);
+    public sealed record Request(
+        DateTime? DueOnUtc,
+        int? DueInMinutes);
 
     internal sealed record Command(
         Guid UserId,
@@ -75,11 +77,22 @@ public static class Reschedule
             app.MapPut("todos/{id:guid}/due-date", async (
                 Guid id,
                 [FromBody] Request request,
+                IDateTimeProvider dateTimeProvider,
+                IOptions<TodoSettings> todoSettings,
                 IUserContext userContext,
                 ISender sender,
                 CancellationToken cancellationToken) =>
             {
-                var command = request.ToCommand(userContext.UserId, id);
+                var due = DueDateResolver.ResolveRequired(
+                    dateTimeProvider.UtcNow,
+                    request.DueOnUtc,
+                    request.DueInMinutes,
+                    todoSettings.Value.MaxDueInMinutes);
+
+                if (due.IsFailure) return CustomResults.Problem(due);
+
+                var command = new Command(
+                    userContext.UserId, id, due.Value);
 
                 var result = await sender.Send(command, cancellationToken);
 

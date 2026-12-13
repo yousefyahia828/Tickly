@@ -137,6 +137,43 @@ const owned = (user, id) => {
 const required = (cond, field, message) => {
   if (!cond) throw new Fail(400, 'Validation failed', message, { [field]: [message] });
 };
+const invalid = (field, message) => { throw new Fail(400, 'Validation failed', message, { [field]: [message] }); };
+// The API takes the due date as a date (dueOnUtc) or as minutes from now (dueInMinutes), never both.
+const resolveDue = (body, { required: mustHave = true } = {}) => {
+  const hasDate = Boolean(body.dueOnUtc);
+  const hasMinutes = body.dueInMinutes != null;
+  if (hasDate && hasMinutes) invalid('dueInMinutes', 'Provide either dueOnUtc or dueInMinutes, not both.');
+  if (hasMinutes) {
+    const minutes = Number(body.dueInMinutes);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 525600) invalid('dueInMinutes', 'dueInMinutes must be between 1 and 525600.');
+    return iso(minutes * 60000);
+  }
+  if (!hasDate && mustHave) invalid('dueOnUtc', 'Provide either dueOnUtc or dueInMinutes.');
+  return body.dueOnUtc ?? null;
+};
+// A day is a range of instants, at most 25 hours long (a daylight saving day).
+const dayRange = (body) => {
+  const from = new Date(body.fromUtc); const to = new Date(body.toUtc);
+  if (!(to > from)) invalid('toUtc', 'The end of the day must be after its start.');
+  if (to - from > 25 * H) invalid('toUtc', "The range can't be longer than one day.");
+  return [from, to];
+};
+const historyOf = (user) => {
+  const db = getDb();
+  if (!db.history) {
+    const entry = (offset, points, description, todoTitle, type = 'todo.completed') =>
+      ({ id: uid(), userId: user.id, type, points, description, todoTitle, createdOnUtc: iso(offset) });
+    db.history = [
+      entry(-2 * H, 35, 'Completed before the due date', 'Prepare Monday slides'),
+      entry(-5 * H, 20, 'Completed before the due date', 'Book the dentist'),
+      entry(-9 * H, -15, 'Became overdue', 'Pay the electricity bill', 'todo.overdue'),
+      entry(-26 * H, 56, 'Completed before the due date', 'Pomodoro session notes'),
+      entry(-30 * H, 18, 'Completed on the due date', 'Send the weekly report'),
+      entry(-50 * H, 58, 'Completed before the due date', 'Adapt to your new keyboard'),
+    ];
+  }
+  return db.history.filter((e) => e.userId === user.id).sort((a, b) => new Date(b.createdOnUtc) - new Date(a.createdOnUtc));
+};
 const activeCount = (user) => getDb().todos.filter((t) => t.userId === user.id && !t.completedOnUtc).length;
 const assertSlot = (user) => {
   const max = maxActive(levelOf(user.points));
@@ -307,18 +344,18 @@ const routes = [
   ['post', /^\/todos\/create$/, ({ config, body }) => {
     const user = currentUser(config);
     required(body.title?.trim(), 'title', 'Title is required.');
-    required(body.dueOnUtc, 'dueOnUtc', 'Due date is required.');
+    const dueOnUtc = resolveDue(body);
     assertSlot(user);
-    const todo = { id: uid(), userId: user.id, title: body.title.trim(), description: body.description ?? '', priority: PRIORITIES[body.priority] ?? 'Medium', dueOnUtc: body.dueOnUtc, createdOnUtc: iso(), completedOnUtc: null, isScored: body.isScored !== false };
+    const todo = { id: uid(), userId: user.id, title: body.title.trim(), description: body.description ?? '', priority: PRIORITIES[body.priority] ?? 'Medium', dueOnUtc, createdOnUtc: iso(), completedOnUtc: null, isScored: body.isScored !== false };
     getDb().todos.push(todo); save();
     return ok(todo.id);
   }],
   ['put', /^\/todos\/([^/]+)\/due-date$/, ({ config, match, body }) => {
     const t = owned(currentUser(config), match[1]);
-    required(body.dueOnUtc, 'dueOnUtc', 'Due date is required.');
+    const dueOnUtc = resolveDue(body);
     if (t.completedOnUtc) throw new Fail(409, 'Todo.CompletedUseReopen', 'This todo is completed. Reopen it to give it a new due date.');
     if (t.isScored) throw new Fail(403, 'Todo.ScoredTodoIsLocked', 'This scored todo is locked until it is completed and its points are recorded.');
-    t.dueOnUtc = body.dueOnUtc; save();
+    t.dueOnUtc = dueOnUtc; save();
     return none();
   }],
   ['put', /^\/todos\/([^/]+)\/priority$/, ({ config, match, body }) => {
@@ -363,9 +400,10 @@ const routes = [
     const user = currentUser(config);
     const t = owned(user, match[1]);
     if (!t.completedOnUtc) throw new Fail(409, 'Not completed', 'Only completed todos can be reopened.');
+    const due = resolveDue(body ?? {}, { required: false });
     assertSlot(user);
     t.completedOnUtc = null;
-    t.dueOnUtc = body.dueOnUtc ?? (new Date(t.dueOnUtc) < new Date() ? iso(D) : t.dueOnUtc);
+    t.dueOnUtc = due ?? (new Date(t.dueOnUtc) < new Date() ? iso(D) : t.dueOnUtc);
     save();
     return none();
   }],
@@ -428,6 +466,34 @@ const routes = [
     return none();
   }],
 
+  // history (the points ledger). Seeded on first use, a few entries per day.
+  ['get', /^\/progress\/history$/, ({ config, params }) => {
+    const user = currentUser(config);
+    const list = historyOf(user);
+    const limit = Number(params.limit) || 20;
+    const start = Number(params.cursor) || 0;
+    return ok({ items: list.slice(start, start + limit), nextCursor: start + limit < list.length ? String(start + limit) : null });
+  }],
+  ['post', /^\/progress\/history\/clear$/, ({ config }) => {
+    const user = currentUser(config);
+    const count = historyOf(user).length;
+    getDb().history = getDb().history.filter((e) => e.userId !== user.id); save();
+    return ok({ clearedCount: count });
+  }],
+  ['post', /^\/progress\/history\/clear-by-day$/, ({ config, body }) => {
+    const user = currentUser(config);
+    const [from, to] = dayRange(body);
+    const gone = historyOf(user).filter((e) => new Date(e.createdOnUtc) >= from && new Date(e.createdOnUtc) < to);
+    getDb().history = getDb().history.filter((e) => !gone.includes(e)); save();
+    return ok({ clearedCount: gone.length });
+  }],
+  ['post', /^\/progress\/history\/clear-selected$/, ({ config, body }) => {
+    const user = currentUser(config);
+    const ids = new Set(body.ids ?? []);
+    const gone = historyOf(user).filter((e) => ids.has(e.id));
+    getDb().history = getDb().history.filter((e) => !gone.includes(e)); save();
+    return ok({ clearedCount: gone.length });
+  }],
   // notifications
   ['get', /^\/notifications\/unread-count$/, ({ config }) => {
     const user = currentUser(config);
@@ -447,6 +513,20 @@ const routes = [
     const mine = getDb().notifications.filter((n) => n.userId === user.id);
     getDb().notifications = getDb().notifications.filter((n) => n.userId !== user.id); save();
     return ok({ clearedCount: mine.length });
+  }],
+  ['post', /^\/notifications\/clear-selected$/, ({ config, body }) => {
+    const user = currentUser(config);
+    const ids = new Set(body.ids ?? []);
+    const gone = getDb().notifications.filter((n) => n.userId === user.id && ids.has(n.id));
+    getDb().notifications = getDb().notifications.filter((n) => !gone.includes(n)); save();
+    return ok({ clearedCount: gone.length });
+  }],
+  ['post', /^\/notifications\/clear-by-day$/, ({ config, body }) => {
+    const user = currentUser(config);
+    const [from, to] = dayRange(body);
+    const gone = getDb().notifications.filter((n) => n.userId === user.id && new Date(n.createdOnUtc) >= from && new Date(n.createdOnUtc) < to);
+    getDb().notifications = getDb().notifications.filter((n) => !gone.includes(n)); save();
+    return ok({ clearedCount: gone.length });
   }],
   ['delete', /^\/notifications\/([^/]+)$/, ({ config, match }) => {
     const user = currentUser(config);

@@ -29,6 +29,72 @@ export const dueRuleMessage = (scored) =>
 // <input type="datetime-local"> value -> ISO UTC string
 export const fromLocalInput = (v) => (v ? new Date(v).toISOString() : null);
 
+// ---- "Due in" helpers -------------------------------------------------------------------------
+// The API accepts the due date as a date (dueOnUtc) or as a number of minutes from now (dueInMinutes).
+export const MAX_DUE_MINUTES = 525600; // one year, same as Todos:MaxDueInMinutes
+export const DUE_UNITS = [
+  { id: 'm', label: 'min', minutes: 1 },
+  { id: 'h', label: 'hours', minutes: 60 },
+  { id: 'd', label: 'days', minutes: 1440 },
+];
+export const DUE_PRESETS = [
+  { minutes: 30, label: '30 min' }, { minutes: 60, label: '1 h' }, { minutes: 120, label: '2 h' },
+  { minutes: 180, label: '3 h' }, { minutes: 240, label: '4 h' }, { minutes: 360, label: '6 h' },
+  { minutes: 720, label: '12 h' }, { minutes: 1440, label: '1 day' }, { minutes: 2880, label: '2 days' },
+  { minutes: 10080, label: '1 week' },
+];
+
+// State of the due picker: mode 'in' (a preset or an amount + unit), 'at' (a date) or 'keep' (reopen only).
+export const initialDue = ({ initial = null, allowKeep = false } = {}) => (
+  allowKeep ? { mode: 'keep', preset: 1440, amount: '', unit: 'h', at: '' }
+    : initial ? { mode: 'at', preset: null, amount: '', unit: 'h', at: toLocalInput(initial) }
+      : { mode: 'in', preset: 1440, amount: '', unit: 'h', at: '' });
+
+// Minutes of an "in" selection, or null when there is nothing (valid) to send yet.
+export const dueMinutes = (due) => {
+  if (due.preset != null) return due.preset;
+  const amount = Number(String(due.amount).replace(',', '.'));
+  if (!due.amount || !Number.isFinite(amount) || amount <= 0) return null;
+  return Math.round(amount * (DUE_UNITS.find((u) => u.id === due.unit)?.minutes ?? 60));
+};
+
+// The moment the picker currently points at, as a timestamp (null if it points at nothing yet).
+export const dueMoment = (due, from = Date.now()) => {
+  if (due.mode === 'in') { const m = dueMinutes(due); return m == null ? null : from + m * 60000; }
+  if (due.mode === 'at') { const t = new Date(due.at).getTime(); return due.at && !Number.isNaN(t) ? t : null; }
+  return null;
+};
+
+// A message when the picker cannot be sent, '' when it can. The server checks the same rules again.
+export const validateDue = (due, scored, from = Date.now()) => {
+  if (due.mode === 'keep') return '';
+  if (due.mode === 'in') {
+    const m = dueMinutes(due);
+    if (m == null) return 'Choose how long from now it is due.';
+    if (m > MAX_DUE_MINUTES) return 'The due date can be at most one year away.';
+    return m * 60000 < minDueFromNowMs(scored) ? dueRuleMessage(scored) : '';
+  }
+  const t = dueMoment(due, from);
+  if (t == null) return 'Pick a date and time.';
+  return t < from + minDueFromNowMs(scored) ? dueRuleMessage(scored) : '';
+};
+
+// What goes into the request body. The API lists both fields, so both are always sent (null for the unused one).
+export const dueToPayload = (due) => {
+  if (due.mode === 'keep') return { dueOnUtc: null, dueInMinutes: null };
+  if (due.mode === 'in') return { dueOnUtc: null, dueInMinutes: dueMinutes(due) };
+  return { dueOnUtc: fromLocalInput(due.at), dueInMinutes: null };
+};
+
+// "in 45 min", "in 3 h 20 min", "in 2 d 4 h"
+export const relativeIn = (ms) => {
+  const total = Math.max(0, Math.round(ms / 60000));
+  const d = Math.floor(total / 1440); const h = Math.floor((total % 1440) / 60); const m = total % 60;
+  if (d > 0) return `in ${d} d${h ? ` ${h} h` : ''}`;
+  if (h > 0) return `in ${h} h${m ? ` ${m} min` : ''}`;
+  return `in ${m} min`;
+};
+
 export const statusLabel = (s) => (s === 'DueSoon' ? 'Due soon' : s);
 export const timeAgo = (s) => {
   const diff = Math.max(0, Date.now() - new Date(asUtc(s)).getTime());

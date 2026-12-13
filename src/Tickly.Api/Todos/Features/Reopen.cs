@@ -8,7 +8,9 @@ namespace Tickly.Api.Todos.Features;
 
 public static class Reopen
 {
-    public sealed record Request(DateTime? DueOnUtc);
+    public sealed record Request(
+        DateTime? DueOnUtc,
+        int? DueInMinutes);
 
     internal sealed record Command(
         Guid UserId,
@@ -95,12 +97,22 @@ public static class Reopen
             app.MapPost("todos/{id:guid}/reopen", async (
                 Guid id,
                 [FromBody] Request? request,
+                IDateTimeProvider dateTimeProvider,
+                IOptions<TodoSettings> todoSettings,
                 IUserContext userContext,
                 ISender sender,
                 CancellationToken cancellation) =>
             {
-                var command = request?.ToCommand(userContext.UserId, id)
-                    ?? new Command(userContext.UserId, id, null);
+                var due = DueDateResolver.ResolveOptional(
+                     dateTimeProvider.UtcNow,
+                     request?.DueOnUtc,
+                     request?.DueInMinutes,
+                     todoSettings.Value.MaxDueInMinutes);
+
+                if (due.IsFailure) return CustomResults.Problem(due);
+
+                var command = new Command(
+                    userContext.UserId, id, due.Value);
 
                 var result = await sender.Send(command, cancellation);
 

@@ -9,6 +9,10 @@ public sealed class TodoSettings
     [Range(5, int.MaxValue)]
     public int MinimumOverdueIntervalInMinutes { get; init; }
 
+    [Range(1, 5_256_000)]
+    public int MaxDueInMinutes { get; init; }
+
+
     [Range(0, 120)]
     public int DueDateToleranceInSeconds { get; init; }
 
