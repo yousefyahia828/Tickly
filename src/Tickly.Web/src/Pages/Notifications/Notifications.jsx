@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { notificationsApi } from '../../api';
@@ -7,19 +7,45 @@ import { notify } from '../../notify';
 import { useAppData } from '../../context/AppDataContext';
 import Icon from '../../Components/Icon';
 import Modal from '../../Components/Modal';
+import SelectionBar from '../../Components/SelectionBar';
+import useSelection, { selectableProps } from '../../hooks/useSelection';
 import { typeMeta } from '../../notificationMeta';
-import { dueText, readNotificationBody, timeAgo } from '../../utils';
+import { asUtc, dueText, readNotificationBody, timeAgo } from '../../utils';
 
 const LIMIT = 20;
-function Tile({ n, onRead, onDismiss, index }) {
+
+// Notifications are grouped by the reader's own calendar day (local time), and a day is deleted as the
+// range of instants from one local midnight to the next, so "Delete day" removes exactly what the group shows.
+const pad = (n) => String(n).padStart(2, '0');
+const dayKey = (value) => {
+  const d = value instanceof Date ? value : new Date(asUtc(value));
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+const dayStart = (key, plusDays = 0) => {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d + plusDays);
+};
+const dayLabel = (key) => {
+  const now = new Date();
+  if (key === dayKey(now)) return 'Today';
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (key === dayKey(yesterday)) return 'Yesterday';
+  return new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(dayStart(key));
+};
+
+function Tile({ n, onRead, onDismiss, index, selection }) {
   const meta = typeMeta(n.type);
   const { todo, text } = readNotificationBody(n);
+  const selecting = selection.active;
   return (
-    <li className={`ntile tone-${meta.tone} ${n.isRead ? 'is-read' : 'unread'}`} style={{ '--i': index }}>
+    <li className={`ntile tone-${meta.tone} ${n.isRead ? 'is-read' : 'unread'}${selecting ? ' selectable' : ''}${selection.isSelected(n.id) ? ' is-selected' : ''}`}
+      style={{ '--i': index }} {...selectableProps(selection, n.id, `Select notification: ${n.title}`)}>
       <div className="ntile-top">
         <span className="ntile-icon"><Icon name={meta.icon} /></span>
         <span className="ntile-label">{meta.label}</span>
-        {!n.isRead && <span className="ntile-dot" role="img" aria-label="Unread" />}
+        {selecting
+          ? <span className="select-box" aria-hidden="true"><Icon name="check" /></span>
+          : !n.isRead && <span className="ntile-dot" role="img" aria-label="Unread" />}
       </div>
 
       <h3 className="ntile-title">{n.title}</h3>
@@ -37,11 +63,13 @@ function Tile({ n, onRead, onDismiss, index }) {
 
       <div className="ntile-foot">
         <time className="muted">{timeAgo(n.createdOnUtc)}</time>
-        <span className="ntile-actions">
-          {todo && <Link className="text-link" to={`/todos?searchTerms=${encodeURIComponent(todo.title)}`}>Open</Link>}
-          {!n.isRead && <button type="button" className="btn small" onClick={() => onRead(n)}>Mark read</button>}
-          <button type="button" className="icon-btn danger" aria-label="Dismiss notification" title="Dismiss" onClick={() => onDismiss(n)}><Icon name="x" /></button>
-        </span>
+        {!selecting && (
+          <span className="ntile-actions">
+            {todo && <Link className="text-link" to={`/todos?searchTerms=${encodeURIComponent(todo.title)}`}>Open</Link>}
+            {!n.isRead && <button type="button" className="btn small" onClick={() => onRead(n)}>Mark read</button>}
+            <button type="button" className="icon-btn danger" aria-label="Dismiss notification" title="Dismiss" onClick={() => onDismiss(n)}><Icon name="x" /></button>
+          </span>
+        )}
       </div>
     </li>
   );
@@ -54,7 +82,9 @@ export default function Notifications() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [confirmClear, setConfirmClear] = useState(false);
+  const [confirm, setConfirm] = useState(null); // { type: 'all' } | { type: 'day', key } | { type: 'selected' }
+  const [deleting, setDeleting] = useState(false);
+  const selection = useSelection();
 
   const load = useCallback(async (nextCursor = null) => {
     setLoading(true);
@@ -72,6 +102,16 @@ export default function Notifications() {
   useEffect(() => subscribeNotifications((n) => {
     setItems((prev) => (prev.some((x) => x.id === n.id) ? prev : [n, ...prev]));
   }), [subscribeNotifications]);
+
+  const groups = useMemo(() => items.reduce((all, item) => {
+    const key = dayKey(item.createdOnUtc);
+    if (!all.length || all[all.length - 1].key !== key) all.push({ key, label: dayLabel(key), items: [] });
+    all[all.length - 1].items.push(item);
+    return all;
+  }, []), [items]);
+
+  const visibleIds = items.map((n) => n.id);
+  const allVisibleSelected = selection.allSelected(visibleIds);
 
   const markRead = async (n) => {
     try {
@@ -95,14 +135,44 @@ export default function Notifications() {
       if (!n.isRead) refreshUnread();
     } catch (e) { notify.error(e); }
   };
-  const clearAll = async () => {
+
+  const performDelete = async () => {
+    if (!confirm || deleting) return;
+    setDeleting(true);
     try {
-      const res = await notificationsApi.clear();
-      setItems([]); setCursor(null); setConfirmClear(false);
+      let count;
+      if (confirm.type === 'all') {
+        const res = await notificationsApi.clear();
+        count = res?.clearedCount ?? 0;
+        setItems([]); setCursor(null);
+      } else if (confirm.type === 'day') {
+        const res = await notificationsApi.clearByDay(dayStart(confirm.key).toISOString(), dayStart(confirm.key, 1).toISOString());
+        count = res?.clearedCount ?? 0;
+      } else {
+        const ids = [...selection.selected];
+        const res = await notificationsApi.clearSelected(ids);
+        count = res?.clearedCount ?? ids.length;
+        const gone = new Set(ids);
+        setItems((prev) => prev.filter((x) => !gone.has(x.id)));
+      }
+      setConfirm(null);
+      selection.exit();
       refreshUnread();
-      toast.success(res?.clearedCount === 1 ? '1 notification cleared' : `${res?.clearedCount ?? 0} notifications cleared`);
-    } catch (e) { setConfirmClear(false); notify.error(e); }
+      if (confirm.type === 'day') await load(); // the day may hold more than what was loaded
+      toast.success(count === 1 ? '1 notification deleted' : `${count} notifications deleted`);
+    } catch (e) {
+      setConfirm(null);
+      notify.error(e);
+    } finally {
+      setDeleting(false);
+    }
   };
+
+  const confirmation = confirm?.type === 'all'
+    ? { title: 'Clear all notifications', body: 'All your notifications, including unread ones, will be permanently removed.', keep: 'Keep them', action: 'Clear all' }
+    : confirm?.type === 'day'
+      ? { title: 'Delete this day?', body: `Every notification from ${dayLabel(confirm.key)}, including unread ones, will be permanently removed.`, keep: 'Cancel', action: 'Delete day' }
+      : { title: 'Delete selected notifications?', body: `${selection.count} selected ${selection.count === 1 ? 'notification' : 'notifications'} will be permanently removed.`, keep: 'Cancel', action: 'Delete selected' };
 
   return (
     <>
@@ -110,7 +180,12 @@ export default function Notifications() {
         <h1>Notifications</h1>
         <div className="ntile-actions">
           <button type="button" className="btn" onClick={markAll} disabled={unread === 0}>Mark all as read</button>
-          <button type="button" className="btn utility-action danger-action" onClick={() => setConfirmClear(true)} disabled={items.length === 0}><Icon name="trash" /><span>Clear notifications</span></button>
+          {items.length > 0 && (
+            <button type="button" className={`btn ${selection.active ? 'primary' : ''}`} onClick={() => (selection.active ? selection.exit() : selection.enter())}>
+              <Icon name={selection.active ? 'x' : 'check'} /><span>{selection.active ? 'Cancel selection' : 'Select'}</span>
+            </button>
+          )}
+          <button type="button" className="btn utility-action danger-action" onClick={() => setConfirm({ type: 'all' })} disabled={items.length === 0}><Icon name="trash" /><span>Clear notifications</span></button>
         </div>
       </div>
 
@@ -123,20 +198,49 @@ export default function Notifications() {
 
       {error && <p className="form-error" role="alert">{error}</p>}
 
-      {items.length ? (
-        <ul className="notif-grid">{items.map((n, i) => <Tile key={n.id} n={n} index={Math.min(i, 11)} onRead={markRead} onDismiss={dismiss} />)}</ul>
+      {groups.length ? (
+        <div className="notif-feed">
+          {groups.map((group) => {
+            const ids = group.items.map((n) => n.id);
+            return (
+              <section className="notif-day" key={group.key}>
+                <div className="history-day-head">
+                  <div className="history-day-title"><h2>{group.label}</h2><span>{group.items.length} {group.items.length === 1 ? 'notification' : 'notifications'}</span></div>
+                  {selection.active ? (
+                    <button type="button" className="btn small ghost history-day-delete" onClick={() => selection.setMany(ids, !selection.allSelected(ids))}>
+                      <Icon name="check" /><span>{selection.allSelected(ids) ? 'Deselect day' : 'Select day'}</span>
+                    </button>
+                  ) : (
+                    <button type="button" className="btn small danger-action history-day-delete" onClick={() => setConfirm({ type: 'day', key: group.key })} disabled={deleting}>
+                      <Icon name="trash" /><span>Delete day</span>
+                    </button>
+                  )}
+                </div>
+                <ul className="notif-grid">
+                  {group.items.map((n, i) => <Tile key={n.id} n={n} index={Math.min(i, 11)} selection={selection} onRead={markRead} onDismiss={dismiss} />)}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
       ) : (
         <p className="empty panel">{loading ? 'Loading…' : unreadOnly ? 'You are all caught up.' : 'No notifications yet.'}</p>
       )}
 
       {cursor && <div className="pager"><button type="button" className="btn" disabled={loading} onClick={() => load(cursor)}>Load more</button></div>}
 
-      {confirmClear && (
-        <Modal title="Clear all notifications" onClose={() => setConfirmClear(false)} narrow>
-          <p className="muted">All your notifications, including unread ones, will be permanently removed.</p>
+      {selection.active && items.length > 0 && (
+        <SelectionBar label="Notification selection actions" count={selection.count} hint="Tap notifications to select them"
+          allSelected={allVisibleSelected} onToggleAll={() => selection.setMany(visibleIds, !allVisibleSelected)} busy={deleting}
+          onDelete={() => setConfirm({ type: 'selected' })} />
+      )}
+
+      {confirm && (
+        <Modal title={confirmation.title} onClose={() => !deleting && setConfirm(null)} narrow>
+          <p className="muted">{confirmation.body}</p>
           <div className="modal-actions">
-            <button type="button" className="btn ghost" onClick={() => setConfirmClear(false)}>Keep them</button>
-            <button type="button" className="btn danger" onClick={clearAll}>Clear all</button>
+            <button type="button" className="btn ghost" onClick={() => setConfirm(null)} disabled={deleting}>{confirmation.keep}</button>
+            <button type="button" className="btn danger" onClick={performDelete} disabled={deleting}>{deleting ? 'Deleting…' : confirmation.action}</button>
           </div>
         </Modal>
       )}

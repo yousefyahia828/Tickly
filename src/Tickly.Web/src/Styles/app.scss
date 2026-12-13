@@ -524,7 +524,7 @@ select option { background: #161920; }
 .history-custom-check svg { width: 13px; height: 13px; }
 .history-select-control input:checked + .history-custom-check { color: #101510; border-color: var(--lamp-accent); background: var(--lamp-accent); }
 .history-select-control input:focus-visible + .history-custom-check { outline: 2px solid var(--lamp-accent); outline-offset: 3px; }
-.history-selection-bar { position: fixed; z-index: 30; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(620px, calc(100vw - 28px)); display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px 12px 18px; border: 1px solid var(--card-border); border-radius: 17px; background: color-mix(in srgb, var(--card-bg) 92%, transparent); box-shadow: 0 18px 55px rgba(0,0,0,.42); backdrop-filter: blur(20px); animation: modal-in .2s ease; }
+.history-selection-bar { position: fixed; z-index: 30; left: 0; right: 0; margin-inline: auto; bottom: max(20px, env(safe-area-inset-bottom)); width: min(620px, calc(100vw - 28px)); display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px 12px 18px; border: 1px solid var(--card-border); border-radius: 17px; background: color-mix(in srgb, var(--card-bg) 92%, transparent); box-shadow: 0 18px 55px rgba(0,0,0,.42); backdrop-filter: blur(20px); animation: modal-in .2s ease; }
 .history-selection-summary { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .history-selection-summary strong { font-size: .9rem; }
 .history-selection-summary span { color: var(--text-muted); font-size: .72rem; }
@@ -549,3 +549,75 @@ select option { background: #161920; }
 .danger-callout > svg { flex: none; width: 20px; height: 20px; margin-top: 2px; color: #ff9b9b; }
 .danger-callout p { margin: 4px 0 0; }
 .danger-callout ul { margin: 6px 0 0; padding-left: 18px; }
+
+// ---- Selection (History and Notifications): the whole row is the checkbox ------------------------
+.select-box { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border: 1.5px solid var(--input-border); border-radius: 7px; color: transparent; background: var(--input-bg); transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.15s; }
+.select-box svg { width: 14px; height: 14px; }
+[aria-checked="true"] .select-box { color: #101510; border-color: var(--lamp-accent); background: var(--lamp-accent); transform: scale(1.06); }
+.selectable { cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.history-entry.selectable { transition: background-color 0.15s; }
+.history-entry.selectable:hover { background: color-mix(in srgb, var(--lamp-accent) 7%, transparent); }
+.history-entry.selectable.is-selected:hover { background: var(--lamp-focus-glow); }
+.history-entry.selectable:focus-visible { outline: 2px solid var(--lamp-accent); outline-offset: -2px; }
+.ntile.selectable:hover { border-color: color-mix(in srgb, var(--lamp-accent) 50%, var(--card-border)); }
+.ntile.selectable:focus-visible { outline: 2px solid var(--lamp-accent); outline-offset: 3px; }
+.ntile.is-selected, .ntile.unread.is-selected { border-color: var(--lamp-accent); box-shadow: 0 0 0 1px var(--lamp-accent), 0 16px 38px -16px var(--lamp-accent); animation: none; opacity: 1; }
+.notif-feed { display: flex; flex-direction: column; gap: 30px; }
+.notif-day { display: flex; flex-direction: column; gap: 12px; }
+
+// ---- New todo: points toggle ---------------------------------------------------------------------
+.todo-options { align-items: flex-end; }
+.check-card { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 8px 14px; border: 1px solid var(--input-border); border-radius: 12px; background: var(--input-bg); cursor: pointer; transition: border-color 0.15s, background-color 0.15s; }
+.check-card input { flex: none; width: 18px; height: 18px; accent-color: var(--lamp-accent); }
+.check-card-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.check-card-text strong { font-size: 0.86rem; }
+.check-card-text small { color: var(--text-muted); font-size: 0.72rem; line-height: 1.3; }
+.check-card.is-on { border-color: color-mix(in srgb, var(--lamp-accent) 55%, var(--input-border)); background: color-mix(in srgb, var(--lamp-accent) 8%, var(--input-bg)); }
+.check-card:focus-within { border-color: var(--lamp-accent); box-shadow: 0 0 0 3px var(--lamp-focus-glow); }
+
+// ---- Due picker: "Due in 3 hours" or an exact date, with a live preview of the result ------------
+.due-input { display: flex; flex-direction: column; gap: 12px; }
+.due-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.due-label { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+.due-modes button { padding: 6px 14px; }
+.due-chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.due-chip { font: inherit; font-weight: 700; font-size: 0.82rem; padding: 10px 4px; border-radius: 12px; border: 1px solid var(--card-border); background: var(--input-bg); color: var(--text-muted); cursor: pointer; transition: color 0.15s, border-color 0.15s, background-color 0.15s, transform 0.15s, box-shadow 0.15s; }
+.due-chip:hover:not(:disabled) { color: var(--text-primary); border-color: color-mix(in srgb, var(--lamp-accent) 50%, var(--card-border)); transform: translateY(-1px); }
+.due-chip.is-active { color: #0b0d10; border-color: transparent; background: linear-gradient(135deg, var(--lamp-accent), var(--lamp-secondary)); box-shadow: 0 8px 20px -10px var(--lamp-accent); }
+.due-chip:disabled { opacity: 0.32; cursor: not-allowed; }
+.due-chip:focus-visible, .due-modes button:focus-visible, .due-units button:focus-visible { outline: 2px solid var(--lamp-accent); outline-offset: 2px; }
+.due-custom { display: flex; align-items: center; gap: 10px; padding: 5px 5px 5px 14px; border: 1px solid var(--input-border); border-radius: 14px; background: var(--input-bg); transition: border-color 0.15s, box-shadow 0.15s; }
+.due-custom:focus-within, .due-custom.is-active { border-color: var(--lamp-accent); box-shadow: 0 0 0 3px var(--lamp-focus-glow); }
+.due-custom-label { flex: none; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+.due-custom input { flex: 1; min-width: 0; width: 100%; padding: 8px 0; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 1rem; font-weight: 700; -moz-appearance: textfield; }
+.due-custom input::-webkit-outer-spin-button, .due-custom input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.due-custom input::placeholder { color: var(--text-dim); font-weight: 500; }
+.due-units { flex: none; align-self: auto; border: 0; background: rgba(0, 0, 0, 0.22); }
+.due-units button { padding: 6px 12px; }
+.due-date { flex: none; }
+.due-preview { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--lamp-accent) 38%, var(--card-border)); border-radius: 16px; background: linear-gradient(135deg, color-mix(in srgb, var(--lamp-accent) 13%, transparent), transparent 70%); transition: border-color 0.2s, background 0.2s; }
+.due-preview-icon { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; color: var(--lamp-accent); background: color-mix(in srgb, var(--lamp-accent) 16%, transparent); }
+.due-preview-icon svg { width: 21px; height: 21px; }
+.due-preview-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.due-preview-date { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.due-preview-time { font-size: 1.4rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.due-preview-note { font-size: 1rem; font-weight: 700; }
+.due-preview-rel { flex: none; padding: 5px 11px; border: 1px solid color-mix(in srgb, var(--lamp-accent) 40%, transparent); border-radius: 999px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; color: var(--lamp-accent); background: color-mix(in srgb, var(--lamp-accent) 12%, transparent); }
+.due-preview.is-empty { border-style: dashed; border-color: var(--card-border); background: transparent; }
+.due-preview.is-empty .due-preview-icon { color: var(--text-dim); background: var(--input-bg); }
+.due-preview.is-empty .due-preview-note { color: var(--text-muted); }
+.due-preview.is-invalid { border-color: rgba(255, 90, 90, 0.55); background: linear-gradient(135deg, rgba(255, 90, 90, 0.1), transparent 70%); }
+.due-preview.is-invalid .due-preview-icon { color: #ff9a9a; background: rgba(255, 90, 90, 0.14); }
+@media (max-width: 520px) {
+  .todo-options { flex-direction: column; align-items: stretch; }
+  .due-chip { font-size: 0.76rem; padding: 10px 2px; }
+  .due-chips { gap: 6px; }
+  .due-preview { padding: 12px; gap: 12px; }
+  .due-preview-time { font-size: 1.25rem; }
+  .due-custom { gap: 8px; padding: 4px 4px 4px 12px; }
+  .due-custom input { flex: 1 1 40px; }
+  .due-units button { padding: 6px 8px; font-size: 0.8rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .due-chip, .select-box { transition: none; }
+}
