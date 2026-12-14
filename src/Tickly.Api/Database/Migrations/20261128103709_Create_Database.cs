@@ -11,7 +11,7 @@ public partial class Create_Database : Migration
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.EnsureSchema(
-            name: "auth");
+            name: "identity");
 
         migrationBuilder.EnsureSchema(
             name: "notifications");
@@ -45,7 +45,7 @@ public partial class Create_Database : Migration
 
         migrationBuilder.CreateTable(
             name: "users",
-            schema: "auth",
+            schema: "identity",
             columns: table => new
             {
                 id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -63,7 +63,7 @@ public partial class Create_Database : Migration
 
         migrationBuilder.CreateTable(
             name: "email_verification_tokens",
-            schema: "auth",
+            schema: "identity",
             columns: table => new
             {
                 id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -78,7 +78,7 @@ public partial class Create_Database : Migration
                 table.ForeignKey(
                     name: "fk_email_verification_tokens_users_user_id",
                     column: x => x.user_id,
-                    principalSchema: "auth",
+                    principalSchema: "identity",
                     principalTable: "users",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
@@ -106,7 +106,7 @@ public partial class Create_Database : Migration
                 table.ForeignKey(
                     name: "fk_notifications_users_user_id",
                     column: x => x.user_id,
-                    principalSchema: "auth",
+                    principalSchema: "identity",
                     principalTable: "users",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
@@ -114,7 +114,7 @@ public partial class Create_Database : Migration
 
         migrationBuilder.CreateTable(
             name: "password_reset_tokens",
-            schema: "auth",
+            schema: "identity",
             columns: table => new
             {
                 id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -128,7 +128,7 @@ public partial class Create_Database : Migration
                 table.ForeignKey(
                     name: "fk_password_reset_tokens_users_user_id",
                     column: x => x.user_id,
-                    principalSchema: "auth",
+                    principalSchema: "identity",
                     principalTable: "users",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
@@ -136,7 +136,7 @@ public partial class Create_Database : Migration
 
         migrationBuilder.CreateTable(
             name: "refresh_tokens",
-            schema: "auth",
+            schema: "identity",
             columns: table => new
             {
                 id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -151,7 +151,7 @@ public partial class Create_Database : Migration
                 table.ForeignKey(
                     name: "fk_refresh_tokens_users_user_id",
                     column: x => x.user_id,
-                    principalSchema: "auth",
+                    principalSchema: "identity",
                     principalTable: "users",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
@@ -176,7 +176,7 @@ public partial class Create_Database : Migration
                 table.ForeignKey(
                     name: "fk_score_events_users_user_id",
                     column: x => x.user_id,
-                    principalSchema: "auth",
+                    principalSchema: "identity",
                     principalTable: "users",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
@@ -209,7 +209,7 @@ public partial class Create_Database : Migration
                 table.ForeignKey(
                     name: "fk_todo_items_users_user_id",
                     column: x => x.user_id,
-                    principalSchema: "auth",
+                    principalSchema: "identity",
                     principalTable: "users",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
@@ -232,7 +232,7 @@ public partial class Create_Database : Migration
                 table.ForeignKey(
                     name: "fk_user_progress_users_user_id",
                     column: x => x.user_id,
-                    principalSchema: "auth",
+                    principalSchema: "identity",
                     principalTable: "users",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
@@ -240,13 +240,13 @@ public partial class Create_Database : Migration
 
         migrationBuilder.CreateIndex(
             name: "ix_email_verification_tokens_expires_on_utc",
-            schema: "auth",
+            schema: "identity",
             table: "email_verification_tokens",
             column: "expires_on_utc");
 
         migrationBuilder.CreateIndex(
             name: "ix_email_verification_tokens_user_id",
-            schema: "auth",
+            schema: "identity",
             table: "email_verification_tokens",
             column: "user_id");
 
@@ -282,32 +282,32 @@ public partial class Create_Database : Migration
 
         migrationBuilder.CreateIndex(
             name: "ix_password_reset_tokens_expires_on_utc",
-            schema: "auth",
+            schema: "identity",
             table: "password_reset_tokens",
             column: "expires_on_utc");
 
         migrationBuilder.CreateIndex(
             name: "ix_password_reset_tokens_user_id",
-            schema: "auth",
+            schema: "identity",
             table: "password_reset_tokens",
             column: "user_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_refresh_tokens_expires_on_utc",
-            schema: "auth",
+            schema: "identity",
             table: "refresh_tokens",
             column: "expires_on_utc");
 
         migrationBuilder.CreateIndex(
             name: "ix_refresh_tokens_token",
-            schema: "auth",
+            schema: "identity",
             table: "refresh_tokens",
             column: "token",
             unique: true);
 
         migrationBuilder.CreateIndex(
             name: "ix_refresh_tokens_user_id",
-            schema: "auth",
+            schema: "identity",
             table: "refresh_tokens",
             column: "user_id");
 
@@ -341,7 +341,7 @@ public partial class Create_Database : Migration
 
         migrationBuilder.CreateIndex(
             name: "ix_users_email",
-            schema: "auth",
+            schema: "identity",
             table: "users",
             column: "email",
             unique: true);
@@ -352,7 +352,7 @@ public partial class Create_Database : Migration
     {
         migrationBuilder.DropTable(
             name: "email_verification_tokens",
-            schema: "auth");
+            schema: "identity");
 
         migrationBuilder.DropTable(
             name: "notifications",
@@ -364,11 +364,11 @@ public partial class Create_Database : Migration
 
         migrationBuilder.DropTable(
             name: "password_reset_tokens",
-            schema: "auth");
+            schema: "identity");
 
         migrationBuilder.DropTable(
             name: "refresh_tokens",
-            schema: "auth");
+            schema: "identity");
 
         migrationBuilder.DropTable(
             name: "score_events",
@@ -384,6 +384,6 @@ public partial class Create_Database : Migration
 
         migrationBuilder.DropTable(
             name: "users",
-            schema: "auth");
+            schema: "identity");
     }
 }

@@ -400,7 +400,7 @@ namespace Tickly.Api.Database.Migrations
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_email_verification_tokens_user_id");
 
-                    b.ToTable("email_verification_tokens", "auth");
+                    b.ToTable("email_verification_tokens", "identity");
                 });
 
             modelBuilder.Entity("Tickly.Api.Users.PasswordResetToken", b =>
@@ -430,7 +430,7 @@ namespace Tickly.Api.Database.Migrations
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_password_reset_tokens_user_id");
 
-                    b.ToTable("password_reset_tokens", "auth");
+                    b.ToTable("password_reset_tokens", "identity");
                 });
 
             modelBuilder.Entity("Tickly.Api.Users.RefreshToken", b =>
@@ -470,7 +470,7 @@ namespace Tickly.Api.Database.Migrations
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_refresh_tokens_user_id");
 
-                    b.ToTable("refresh_tokens", "auth");
+                    b.ToTable("refresh_tokens", "identity");
                 });
 
             modelBuilder.Entity("Tickly.Api.Users.User", b =>
@@ -516,7 +516,7 @@ namespace Tickly.Api.Database.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_users_email");
 
-                    b.ToTable("users", "auth");
+                    b.ToTable("users", "identity");
                 });
 
             modelBuilder.Entity("Tickly.Api.Notifications.Notification", b =>

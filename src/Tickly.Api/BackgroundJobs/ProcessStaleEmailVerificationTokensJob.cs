@@ -21,11 +21,11 @@ internal sealed class ProcessStaleEmailVerificationTokensJob(
             .ExecuteSqlInterpolatedAsync(
                 $"""
                 WITH deleted AS (
-                    DELETE FROM auth.email_verification_tokens t
+                    DELETE FROM identity.email_verification_tokens t
                     WHERE t.expires_on_utc <= {dateTimeProvider.UtcNow}
                     RETURNING t.user_id, t.type
                 )
-                UPDATE auth.users u
+                UPDATE identity.users u
                 SET pending_email = NULL
                 FROM deleted d
                 WHERE d.user_id = u.id

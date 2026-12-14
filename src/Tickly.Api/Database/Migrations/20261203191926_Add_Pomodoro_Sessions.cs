@@ -1,5 +1,4 @@
-﻿using System;
-using Microsoft.EntityFrameworkCore.Migrations;
+﻿using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -42,7 +41,7 @@ namespace Tickly.Api.Database.Migrations
                     table.ForeignKey(
                         name: "fk_pomodoro_sessions_users_user_id",
                         column: x => x.user_id,
-                        principalSchema: "auth",
+                        principalSchema: "identity",
                         principalTable: "users",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
