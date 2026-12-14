@@ -488,3 +488,6 @@ $RECYCLE.BIN/
 
 # Docker / Visual Studio container tooling
 .containers/
+/src/Tickly.DataBridge/Tickly.DataBridge.csproj
+/src/Tickly.DataBridge/appsettings.json
+/src/Tickly.DataBridge/Program.cs

@@ -6,6 +6,7 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Tickly.Api/Tickly.Api.csproj" />
+    <Project Path="src/Tickly.DataBridge/Tickly.DataBridge.csproj" Id="2e7119d0-8ea9-4e00-87ff-69723e989c3c" />
     <Project Path="src/Tickly.Web/Tickly.Web.esproj">
       <Build />
       <Deploy />
