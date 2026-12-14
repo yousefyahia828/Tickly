@@ -28,7 +28,7 @@ services:
     restart: always
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__Database=Host=${POSTGRES_HOST};Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};SSL Mode=Require;Channel Binding=Require
+      - ConnectionStrings__Database=Host=${POSTGRES_HOST};Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};SSL Mode=Require;Trust Server Certificate=true
       - Jwt__Secret=${JWT_SECRET}
       - App__BaseUrl=${BASE_URL}
       - App__FrontendUrl=${FRONTEND_URL}
