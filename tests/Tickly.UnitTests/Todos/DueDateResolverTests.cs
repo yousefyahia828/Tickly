@@ -48,6 +48,37 @@ public sealed class DueDateResolverTests
         result.Value.ShouldBe(Now.AddMinutes(minutes));
     }
 
+    // "in 5 minutes" lands on a whole minute: up to 10 seconds past the minute are dropped, more rounds up
+    [Theory]
+    [InlineData(0, 5)]  // already on a whole minute
+    [InlineData(5, 5)]  // 5 s past the minute: dropped
+    [InlineData(10, 5)] // exactly 10 s: still dropped
+    [InlineData(11, 6)] // 11 s: rounds up
+    [InlineData(36, 6)]
+    [InlineData(59, 6)]
+    public void ResolveRequired_Should_RoundTheDueTimeToAWholeMinute_WhenOnlyMinutesAreGiven(
+        int secondsPastTheMinute,
+        int expectedMinutesFromTheMinute)
+    {
+        var now = Now.AddSeconds(secondsPastTheMinute);
+
+        var result = DueDateResolver.ResolveRequired(now, null, 5, MaxMinutes);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ShouldBe(Now.AddMinutes(expectedMinutesFromTheMinute));
+    }
+
+    [Fact]
+    public void ResolveRequired_Should_KeepTheExactDate_WhenADateWithSecondsIsGiven()
+    {
+        var due = Now.AddDays(1).AddSeconds(37);
+
+        var result = DueDateResolver.ResolveRequired(Now.AddSeconds(36), due, null, MaxMinutes);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ShouldBe(due);
+    }
+
     [Fact]
     public void ResolveRequired_Should_Fail_WhenBothAreGiven()
     {
@@ -152,6 +183,15 @@ public sealed class DueDateResolverTests
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.ShouldBe(Now.AddMinutes(90));
+    }
+
+    [Fact]
+    public void ResolveOptional_Should_RoundTheDueTimeToAWholeMinute_WhenOnlyMinutesAreGiven()
+    {
+        var result = DueDateResolver.ResolveOptional(Now.AddSeconds(36), null, 90, MaxMinutes);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ShouldBe(Now.AddMinutes(91));
     }
 
     [Fact]
