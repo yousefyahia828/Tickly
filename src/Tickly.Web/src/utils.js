@@ -58,9 +58,14 @@ export const dueMinutes = (due) => {
   return Math.round(amount * (DUE_UNITS.find((u) => u.id === due.unit)?.minutes ?? 60));
 };
 
+// Same rule as the API (DueDateResolver): "in N minutes" lands on a whole minute. Up to 10 s past the minute are
+// dropped, more rounds up to the next minute, so the due time shown has no hidden seconds.
+const DUE_ROUNDING_GRACE_MS = 10_000;
+export const roundDueToMinute = (ms) => Math.ceil((ms - DUE_ROUNDING_GRACE_MS) / 60000) * 60000;
+
 // The moment the picker currently points at, as a timestamp (null if it points at nothing yet).
 export const dueMoment = (due, from = Date.now()) => {
-  if (due.mode === 'in') { const m = dueMinutes(due); return m == null ? null : from + m * 60000; }
+  if (due.mode === 'in') { const m = dueMinutes(due); return m == null ? null : roundDueToMinute(from + m * 60000); }
   if (due.mode === 'at') { const t = new Date(due.at).getTime(); return due.at && !Number.isNaN(t) ? t : null; }
   return null;
 };
