@@ -621,3 +621,10 @@ select option { background: #161920; }
 @media (prefers-reduced-motion: reduce) {
   .due-chip, .select-box { transition: none; }
 }
+
+/* ---------- profile: locked fields ---------- */
+.field input.is-locked { background: transparent; border-color: var(--card-border); cursor: default; }
+.field input.is-locked:focus { border-color: var(--card-border); box-shadow: none; }
+
+/* ---------- profile: card header ---------- */
+.profile-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }

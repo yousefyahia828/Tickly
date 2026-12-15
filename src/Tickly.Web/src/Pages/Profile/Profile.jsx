@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import { REVOKE_OTHER_SESSIONS_FIELD, authApi, usersApi } from '../../api';
 import FormField from '../../Components/Form/FormField';
@@ -30,29 +30,54 @@ function Feedback({ message }) {
 
 const NAME_ERRORS = { knownFields: ['firstName', 'lastName'] };
 
+// Locked by default: the inputs are read-only and there is no Save button until the user clicks Edit.
 function NameForm({ user, refreshUser }) {
+  const [editing, setEditing] = useState(false);
   const [first, setFirst] = useState(user.firstName);
   const [last, setLast] = useState(user.lastName);
-  const { busy, message, fields, clearField, run } = useAction(NAME_ERRORS);
-  const submit = (e) => {
+  const firstRef = useRef(null);
+  const { busy, message, fields, clearField, clear, run } = useAction(NAME_ERRORS);
+  const changed = first.trim() !== user.firstName || last.trim() !== user.lastName;
+
+  useEffect(() => { if (editing) firstRef.current?.focus(); }, [editing]);
+
+  // Always go back to what the server has, never to a stale local copy.
+  const reset = () => { setFirst(user.firstName); setLast(user.lastName); clear(); };
+  const startEdit = () => { reset(); setEditing(true); };
+  const cancel = () => { reset(); setEditing(false); };
+  const submit = async (e) => {
     e.preventDefault();
-    run(async () => { await usersApi.changeName({ firstName: first.trim(), lastName: last.trim() }); await refreshUser(); }, 'Name updated.');
+    if (!editing || !changed) return;
+    const ok = await run(async () => { await usersApi.changeName({ firstName: first.trim(), lastName: last.trim() }); await refreshUser(); }, 'Name updated.');
+    if (ok) setEditing(false);
   };
+  const onKeyDown = (e) => { if (e.key === 'Escape' && editing && !busy) cancel(); };
+
   return (
-    <form className="panel stack" onSubmit={submit} noValidate>
-      <h2>Name</h2>
+    <form className="panel stack" onSubmit={submit} onKeyDown={onKeyDown} noValidate>
+      <div className="profile-head">
+        <h2>Name</h2>
+        {!editing && <button type="button" className="btn small" onClick={startEdit}><Icon name="edit" /> Edit</button>}
+      </div>
       <div className="field-row">
         <FormField id="firstName" label="First name" error={fields.firstName}>
-          <input {...controlProps('firstName', fields.firstName)} value={first}
+          <input {...controlProps('firstName', fields.firstName)} ref={firstRef} value={first} readOnly={!editing}
+            className={editing ? undefined : 'is-locked'}
             onChange={(e) => { setFirst(e.target.value); clearField('firstName'); }} />
         </FormField>
         <FormField id="lastName" label="Last name" error={fields.lastName}>
-          <input {...controlProps('lastName', fields.lastName)} value={last}
+          <input {...controlProps('lastName', fields.lastName)} value={last} readOnly={!editing}
+            className={editing ? undefined : 'is-locked'}
             onChange={(e) => { setLast(e.target.value); clearField('lastName'); }} />
         </FormField>
       </div>
-      <Feedback message={message} />
-      <div><button type="submit" className="btn primary" disabled={busy}>Save name</button></div>
+      {editing && <Feedback message={message} />}
+      {editing && (
+        <div className="btn-row">
+          <button type="submit" className="btn primary" disabled={busy || !changed}>Save name</button>
+          <button type="button" className="btn ghost" disabled={busy} onClick={cancel}>Cancel</button>
+        </div>
+      )}
     </form>
   );
 }
@@ -114,7 +139,9 @@ const EMAIL_ERRORS = {
   codeFields: { 'Users.EmailNotUnique': 'newEmail', 'Users.SameEmail': 'newEmail' },
 };
 
+// Locked by default: the "New email" field only exists after the user clicks Edit.
 function EmailSection({ user, refreshUser }) {
+  const [editing, setEditing] = useState(false);
   const [newEmail, setNewEmail] = useState('');
   const change = useAction(EMAIL_ERRORS);
   const verify = useAction();
@@ -129,17 +156,27 @@ function EmailSection({ user, refreshUser }) {
     if (user.emailVerified) { clearChange(); clearVerify(); }
   }, [user.emailVerified, clearChange, clearVerify]);
 
+  const cancel = () => { setNewEmail(''); change.clear(); setEditing(false); };
+  const onKeyDown = (e) => { if (e.key === 'Escape' && !change.busy) cancel(); };
+
   const request = async (e) => {
     e.preventDefault();
+    if (!newEmail.trim()) return;
     if (await change.run(async () => { await usersApi.requestEmailChange(newEmail.trim()); await refreshUser(); }, 'Check the new address for a confirmation link (and its Spam folder if it doesn’t show up).')) {
       setNewEmail('');
+      setEditing(false);
       pendingCooldown.start(); // an email just went out, so "Resend confirmation" starts on cooldown
     }
   };
 
   return (
     <section className="panel stack">
-      <h2>Email</h2>
+      <div className="profile-head">
+        <h2>Email</h2>
+        {!user.pendingEmail && !(editing && user.emailVerified) && (
+          <button type="button" className="btn small" disabled={!user.emailVerified} onClick={() => setEditing(true)}><Icon name="edit" /> Edit</button>
+        )}
+      </div>
       <p>{user.email} <span className={`chip ${user.emailVerified ? 'status-completed' : 'status-overdue'}`}>{user.emailVerified ? 'Verified' : 'Not verified'}</span></p>
       {!user.emailVerified && (
         <div>
@@ -163,16 +200,21 @@ function EmailSection({ user, refreshUser }) {
           </div>
           <Feedback message={change.message} />
         </div>
-      ) : (
-        <form className="stack" onSubmit={request} noValidate>
+      ) : editing && user.emailVerified ? (
+        <form className="stack" onSubmit={request} onKeyDown={onKeyDown} noValidate>
           <FormField id="newEmail" label="New email" error={change.fields.newEmail}>
-            <input {...controlProps('newEmail', change.fields.newEmail)} type="email" autoComplete="email" value={newEmail}
+            <input {...controlProps('newEmail', change.fields.newEmail)} type="email" autoComplete="email" value={newEmail} autoFocus
               onChange={(e) => { setNewEmail(e.target.value); change.clearField('newEmail'); }} />
           </FormField>
           <Feedback message={change.message} />
-          <div><button type="submit" className="btn primary" disabled={change.busy}>Change email</button></div>
+          <div className="btn-row">
+            <button type="submit" className="btn primary" disabled={change.busy || !newEmail.trim()}>Change email</button>
+            <button type="button" className="btn ghost" disabled={change.busy} onClick={cancel}>Cancel</button>
+          </div>
         </form>
-      )}
+      ) : !user.emailVerified ? (
+        <p className="muted">Verify your email to be able to change it.</p>
+      ) : null}
     </section>
   );
 }
