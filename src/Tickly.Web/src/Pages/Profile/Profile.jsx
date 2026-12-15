@@ -88,48 +88,66 @@ const PASSWORD_ERRORS = {
   codeFields: { 'Users.InvalidPassword': 'currentPassword', 'Users.SamePassword': 'newPassword' },
 };
 
+// Locked by default: the password fields (and the password-manager hint input) only exist after the user clicks Change password.
 function PasswordForm({ user }) {
   const empty = { currentPassword: '', newPassword: '', confirmNewPassword: '', revokeOthers: false };
+  const [editing, setEditing] = useState(false);
   const [form, setForm] = useState(empty);
-  const { busy, message, fields, clearField, run } = useAction(PASSWORD_ERRORS);
+  const { busy, message, fields, clearField, clear, run } = useAction(PASSWORD_ERRORS);
+  const filled = form.currentPassword !== '' && form.newPassword !== '' && form.confirmNewPassword !== '';
   const set = (k) => (e) => {
     setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
     clearField(k);
   };
+  const cancel = () => { setForm(empty); clear(); setEditing(false); };
+  const onKeyDown = (e) => { if (e.key === 'Escape' && editing && !busy) cancel(); };
   const submit = async (e) => {
     e.preventDefault();
+    if (!editing || !filled) return;
     const { revokeOthers, ...passwords } = form;
     const body = revokeOthers ? { ...passwords, [REVOKE_OTHER_SESSIONS_FIELD]: true } : passwords;
     const okText = revokeOthers ? 'Password changed. Your other sessions were signed out.' : 'Password changed.';
-    if (await run(() => usersApi.changePassword(body), okText)) setForm(empty);
+    if (await run(() => usersApi.changePassword(body), okText)) { setForm(empty); setEditing(false); }
   };
   return (
-    <form className="panel stack" onSubmit={submit} noValidate>
-      <h2>Password</h2>
-      {/* Lets the browser tie the new password to this account and offer to update the saved one. */}
-      <input type="text" name="username" autoComplete="username" value={user.email} readOnly tabIndex={-1} aria-hidden="true"
-        style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />
-      <FormField id="currentPassword" label="Current password" error={fields.currentPassword}>
-        <input {...controlProps('currentPassword', fields.currentPassword)} type="password" autoComplete="current-password"
-          value={form.currentPassword} onChange={set('currentPassword')} />
-      </FormField>
-      <div className="field-row">
-        <FormField id="newPassword" label="New password" error={fields.newPassword}>
-          <input {...controlProps('newPassword', fields.newPassword)} type="password" autoComplete="new-password"
-            value={form.newPassword} onChange={set('newPassword')} />
-        </FormField>
-        <FormField id="confirmNewPassword" label="Confirm new password" error={fields.confirmNewPassword}>
-          <input {...controlProps('confirmNewPassword', fields.confirmNewPassword)} type="password" autoComplete="new-password"
-            value={form.confirmNewPassword} onChange={set('confirmNewPassword')} />
-        </FormField>
+    <form className="panel stack" onSubmit={submit} onKeyDown={onKeyDown} noValidate>
+      <div className="profile-head">
+        <h2>Password</h2>
+        {!editing && <button type="button" className="btn small" onClick={() => setEditing(true)}><Icon name="edit" /> Change password</button>}
       </div>
-      <PasswordStrength value={form.newPassword} />
-      <label className="check-row option-card">
-        <input type="checkbox" checked={form.revokeOthers} onChange={set('revokeOthers')} />
-        <span><strong>Sign out of my other sessions</strong><small>You stay signed in here. Every other place you are signed in will need to sign in again.</small></span>
-      </label>
-      <Feedback message={message} />
-      <div><button type="submit" className="btn primary" disabled={busy}>Change password</button></div>
+      {editing ? (
+        <>
+          {/* Lets the browser tie the new password to this account and offer to update the saved one. */}
+          <input type="text" name="username" autoComplete="username" value={user.email} readOnly tabIndex={-1} aria-hidden="true"
+            style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />
+          <FormField id="currentPassword" label="Current password" error={fields.currentPassword}>
+            <input {...controlProps('currentPassword', fields.currentPassword)} type="password" autoComplete="current-password" autoFocus
+              value={form.currentPassword} onChange={set('currentPassword')} />
+          </FormField>
+          <div className="field-row">
+            <FormField id="newPassword" label="New password" error={fields.newPassword}>
+              <input {...controlProps('newPassword', fields.newPassword)} type="password" autoComplete="new-password"
+                value={form.newPassword} onChange={set('newPassword')} />
+            </FormField>
+            <FormField id="confirmNewPassword" label="Confirm new password" error={fields.confirmNewPassword}>
+              <input {...controlProps('confirmNewPassword', fields.confirmNewPassword)} type="password" autoComplete="new-password"
+                value={form.confirmNewPassword} onChange={set('confirmNewPassword')} />
+            </FormField>
+          </div>
+          <PasswordStrength value={form.newPassword} />
+          <label className="check-row option-card">
+            <input type="checkbox" checked={form.revokeOthers} onChange={set('revokeOthers')} />
+            <span><strong>Sign out of my other sessions</strong><small>You stay signed in here. Every other place you are signed in will need to sign in again.</small></span>
+          </label>
+          <Feedback message={message} />
+          <div className="btn-row">
+            <button type="submit" className="btn primary" disabled={busy || !filled}>Save password</button>
+            <button type="button" className="btn ghost" disabled={busy} onClick={cancel}>Cancel</button>
+          </div>
+        </>
+      ) : (
+        <p className="muted">Choose a strong password you don’t use anywhere else.</p>
+      )}
     </form>
   );
 }
