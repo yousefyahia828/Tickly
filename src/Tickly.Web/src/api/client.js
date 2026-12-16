@@ -1,5 +1,6 @@
 import axios from 'axios';
 import mockAdapter from './mock';
+import { noteResponse } from '../serverClock';
 
 // VITE_USE_MOCK=true runs the whole app against an in-browser fake API (no backend needed).
 export const MOCK = import.meta.env.VITE_USE_MOCK === 'true';
@@ -21,6 +22,7 @@ const raw = axios.create({ baseURL: '/api', withCredentials: true }); // used fo
 if (MOCK) { api.defaults.adapter = mockAdapter; raw.defaults.adapter = mockAdapter; }
 
 api.interceptors.request.use((config) => {
+  config._sentAt = performance.now(); // lets the server clock measure the round trip
   if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`;
   return config;
 });
@@ -39,9 +41,10 @@ export function refreshAccessToken() {
 const NO_REFRESH = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/forgot-password'];
 
 api.interceptors.response.use(
-  (res) => res,
+  (res) => { noteResponse(res); return res; },
   async (error) => {
     const { config, response } = error;
+    noteResponse(response);
     if (response?.status === 401 && config && !config._retried && !NO_REFRESH.includes(config.url)) {
       config._retried = true;
       try {
