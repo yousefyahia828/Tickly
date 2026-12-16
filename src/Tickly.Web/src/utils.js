@@ -1,3 +1,5 @@
+import { serverNow } from './serverClock';
+
 // The API returns UTC timestamps, sometimes without a trailing Z.
 export const asUtc = (s) => (!s ? null : /Z|[+-]\d\d:?\d\d$/.test(s) ? s : `${s}Z`);
 
@@ -9,7 +11,7 @@ const localValue = (d) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 // A moment `ms` from now, rounded UP to the minute: the picker drops the seconds,
 // and rounding down would put the value earlier than what was asked for.
-export const localInputAt = (ms, from = Date.now()) => localValue(new Date(Math.ceil((from + ms) / 60000) * 60000));
+export const localInputAt = (ms, from = serverNow()) => localValue(new Date(Math.ceil((from + ms) / 60000) * 60000));
 // ISO/UTC -> value for <input type="datetime-local"> (local time). No argument = tomorrow, same time.
 export const toLocalInput = (s) => (s ? localValue(new Date(asUtc(s))) : localInputAt(24 * 3600 * 1000));
 
@@ -64,14 +66,14 @@ const DUE_ROUNDING_GRACE_MS = 10_000;
 export const roundDueToMinute = (ms) => Math.ceil((ms - DUE_ROUNDING_GRACE_MS) / 60000) * 60000;
 
 // The moment the picker currently points at, as a timestamp (null if it points at nothing yet).
-export const dueMoment = (due, from = Date.now()) => {
+export const dueMoment = (due, from = serverNow()) => {
   if (due.mode === 'in') { const m = dueMinutes(due); return m == null ? null : roundDueToMinute(from + m * 60000); }
   if (due.mode === 'at') { const t = new Date(due.at).getTime(); return due.at && !Number.isNaN(t) ? t : null; }
   return null;
 };
 
 // A message when the picker cannot be sent, '' when it can. The server checks the same rules again.
-export const validateDue = (due, scored, from = Date.now()) => {
+export const validateDue = (due, scored, from = serverNow()) => {
   if (due.mode === 'keep') return '';
   if (due.mode === 'in') {
     const m = dueMinutes(due);
@@ -102,7 +104,7 @@ export const relativeIn = (ms) => {
 
 export const statusLabel = (s) => (s === 'DueSoon' ? 'Due soon' : s);
 export const timeAgo = (s) => {
-  const diff = Math.max(0, Date.now() - new Date(asUtc(s)).getTime());
+  const diff = Math.max(0, serverNow() - new Date(asUtc(s)).getTime());
   const m = Math.floor(diff / 60000);
   if (m < 1) return 'just now';
   if (m < 60) return `${m} min ago`;
@@ -149,7 +151,7 @@ const spell = (ms) => {
 };
 export const dueText = (s) => {
   if (!s) return '';
-  const diff = new Date(asUtc(s)).getTime() - Date.now();
+  const diff = new Date(asUtc(s)).getTime() - serverNow();
   return diff >= 0 ? `Due in ${spell(diff)}` : `Overdue by ${spell(diff)}`;
 };
 
@@ -173,7 +175,7 @@ export function passwordStrength(pw) {
 // the time overdue is rounded down, and anything under a minute reads "less than a minute".
 // The due instant itself counts as overdue (the overdue job uses due_on_utc <= now).
 export function dueIn(s) {
-  const diff = new Date(asUtc(s)).getTime() - Date.now();
+  const diff = new Date(asUtc(s)).getTime() - serverNow();
   const late = diff <= 0;
   const abs = Math.abs(diff);
   const underAMinute = late ? abs < 60000 : diff <= 60000;

@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
 import { confettiRain } from '../effects';
 import { readNotificationBody } from '../utils';
+import { serverNow } from '../serverClock';
 
 // The access token lives 15 minutes and is normally refreshed only after a 401, but a hub connection never
 // makes a normal request. So read the expiry from the JWT and refresh ahead of time for every (re)connect.
@@ -15,7 +16,7 @@ const REFRESH_MARGIN_MS = 30_000;
 const tokenExpiresInMs = (token) => {
   try {
     const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    return payload.exp * 1000 - Date.now();
+    return payload.exp * 1000 - serverNow(); // the token's exp is the server's time, so compare it with the server clock
   } catch {
     return 0;
   }
