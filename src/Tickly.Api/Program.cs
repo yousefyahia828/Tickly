@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.HttpOverrides;
 using Tickly.Api;
 using Tickly.Api.Common.Extensions;
+using Tickly.Api.Common.Middlewares;
 using Tickly.Api.Realtime;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -35,6 +36,8 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+
+app.UseMiddleware<ServerTimeMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
