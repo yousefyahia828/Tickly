@@ -32,6 +32,9 @@ export const usersApi = {
   cancelEmailChange: () => api.post('/users/cancel-email-change'),
   requestEmailChangeVerification: () => api.post('/users/request-email-change-verification'),
   deleteAccount: (password) => api.post('/users/delete-account', { password }),
+  sessions: () => api.get('/users/sessions').then(data),
+  revokeSession: (id) => api.delete(`/users/sessions/${id}`),
+  revokeOtherSessions: () => api.post('/users/sessions/revoke-others').then(data),
 };
 
 const clean = (params) =>

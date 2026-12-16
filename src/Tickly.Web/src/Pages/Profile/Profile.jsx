@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
+import { Link } from 'react-router-dom';
 import { REVOKE_OTHER_SESSIONS_FIELD, authApi, usersApi } from '../../api';
 import FormField from '../../Components/Form/FormField';
 import { controlProps } from '../../Components/Form/controlProps';
@@ -237,6 +238,19 @@ function EmailSection({ user, refreshUser }) {
   );
 }
 
+// Where the devices and sessions page lives: a card of its own, below the account details.
+function SessionsLink() {
+  return (
+    <section className="panel stack">
+      <div className="profile-head">
+        <h2>Devices &amp; sessions</h2>
+        <Link to="/profile/sessions" className="btn small"><Icon name="devices" /> Manage</Link>
+      </div>
+      <p className="muted">See where you’re signed in and sign out of devices you don’t use or recognise.</p>
+    </section>
+  );
+}
+
 function DangerZone({ onDelete }) {
   return (
     <section className="panel stack danger-zone">
@@ -265,6 +279,7 @@ export default function Profile() {
         <NameForm user={user} refreshUser={refreshUser} />
         <EmailSection user={user} refreshUser={refreshUser} />
         <PasswordForm user={user} />
+        <SessionsLink />
         <DangerZone onDelete={() => setDeleting(true)} />
       </div>
       {deleting && <DeleteAccountModal user={user} onClose={() => setDeleting(false)} />}

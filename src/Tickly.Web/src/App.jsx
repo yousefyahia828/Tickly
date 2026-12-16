@@ -12,6 +12,7 @@ import Todos from './Pages/Todos/Todos';
 import Notifications from './Pages/Notifications/Notifications';
 import History from './Pages/History/History';
 import Profile from './Pages/Profile/Profile';
+import Sessions from './Pages/Sessions/Sessions';
 import ResetPassword from './Pages/Public/ResetPassword';
 import InvalidLink from './Pages/Public/InvalidLink';
 
@@ -33,6 +34,7 @@ function App() {
               <Route path="/notifications" element={<Notifications />} />
               <Route path="/history" element={<History />} />
               <Route path="/profile" element={<Profile />} />
+              <Route path="/profile/sessions" element={<Sessions />} />
             </Route>
           </Route>
 

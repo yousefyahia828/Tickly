@@ -204,6 +204,25 @@ const sessionOf = (user, id) => {
   return s;
 };
 
+// ---------- sessions (signed-in devices) ----------
+const CURRENT_SESSION = 'this-device';
+function deviceSessions(user) {
+  const d = getDb();
+  d.sessions ??= {};
+  if (!d.sessions[user.id]) {
+    d.sessions[user.id] = [
+      { id: CURRENT_SESSION, deviceName: 'Chrome on Windows', ipAddress: '203.0.113.24', createdOnUtc: iso(-2 * H) },
+      { id: uid(), deviceName: 'Safari on iOS', ipAddress: '198.51.100.12', createdOnUtc: iso(-3 * D), lastUsedOnUtc: iso(-25 * 60e3) },
+      { id: uid(), deviceName: 'Firefox on Linux', ipAddress: '192.0.2.77', createdOnUtc: iso(-6 * D), lastUsedOnUtc: iso(-2 * H) },
+      { id: uid(), deviceName: 'Edge on Windows', ipAddress: '203.0.113.90', createdOnUtc: iso(-1 * D), lastUsedOnUtc: iso(-3 * 60e3) },
+      { id: uid(), deviceName: 'Chrome on Android', ipAddress: '198.51.100.201', createdOnUtc: iso(-4 * D), lastUsedOnUtc: iso(-26 * H) },
+      { id: uid(), deviceName: 'Safari on macOS', ipAddress: '192.0.2.5', createdOnUtc: iso(-5 * D), lastUsedOnUtc: iso(-4 * D) },
+      { id: uid(), deviceName: 'Unknown device', ipAddress: null, createdOnUtc: iso(-6 * D) },
+    ];
+    save();
+  }
+  return d.sessions[user.id];
+}
 // ---------- routes ----------
 const routes = [
   // auth
@@ -249,6 +268,27 @@ const routes = [
 
   // users
   ['get', /^\/users\/me$/, ({ config }) => ok(toMe(currentUser(config)))],
+  ['get', /^\/users\/sessions$/, ({ config }) => ok(deviceSessions(currentUser(config)).map((s) => ({
+    ...s,
+    lastUsedOnUtc: s.id === CURRENT_SESSION ? iso() : (s.lastUsedOnUtc ?? s.createdOnUtc),
+    isCurrent: s.id === CURRENT_SESSION,
+  })))],
+  ['post', /^\/users\/sessions\/revoke-others$/, ({ config }) => {
+    const user = currentUser(config);
+    const all = deviceSessions(user);
+    const kept = all.filter((s) => s.id === CURRENT_SESSION);
+    getDb().sessions[user.id] = kept; save();
+    return ok({ count: all.length - kept.length });
+  }],
+  ['delete', /^\/users\/sessions\/([^/]+)$/, ({ config, match }) => {
+    const user = currentUser(config);
+    const id = decodeURIComponent(match[1]);
+    if (id === CURRENT_SESSION) throw new Fail(409, 'Users.CannotRevokeCurrentSession', 'The current session cannot be signed out from here. Use Sign out instead.');
+    const all = deviceSessions(user);
+    if (!all.some((s) => s.id === id)) throw new Fail(404, 'Users.SessionNotFound', 'No session was found with this ID.');
+    getDb().sessions[user.id] = all.filter((s) => s.id !== id); save();
+    return none();
+  }],
   ['put', /^\/users\/change-username$/, ({ config, body }) => {
     const user = currentUser(config);
     required(body.firstName?.trim() && body.lastName?.trim(), 'firstName', 'First and last name are required.');

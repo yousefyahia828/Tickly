@@ -22,6 +22,11 @@ const PATHS = {
   more: <><circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" /></>,
   x: <><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></>,
   timer: <><circle cx="12" cy="13" r="8" /><polyline points="12 9 12 13 14.5 14.5" /><path d="M9 2h6M12 2v3" /></>,
+  monitor: <><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M8 21h8M12 17v4" /></>,
+  phone: <><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M11 18h2" /></>,
+  shield: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" /></>,
+  globe: <><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20" /></>,
+  devices: <><rect x="2" y="5" width="14" height="10" rx="2" /><path d="M6 19h6M9 15v4" /><rect x="18" y="8" width="4" height="9" rx="1.5" /></>,
 };
 
 export default function Icon({ name, className = '' }) {

@@ -4,6 +4,7 @@ import App from './App.jsx';
 import './Styles/global.scss';
 import './Styles/app.scss';
 import './Styles/pomodoro.scss';
+import './Styles/sessions.scss';
 import { applyBrand } from './brand';
 
 applyBrand();

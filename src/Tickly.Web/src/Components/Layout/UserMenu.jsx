@@ -26,6 +26,7 @@ export default function UserMenu() {
       trigger={<><span className="avatar">{initials}</span><span className="user-name">{user.firstName}</span><Icon name="chevron" className="chevron" /></>}
       items={[
         { label: 'Profile', icon: 'user', onClick: () => navigate('/profile') },
+        { label: 'Devices', icon: 'devices', onClick: () => navigate('/profile/sessions') },
         { label: 'Notifications', icon: 'bell', badge: unread || null, onClick: () => navigate('/notifications') },
         { divider: true },
         { label: 'Sign out', icon: 'logout', danger: true, onClick: logout },
