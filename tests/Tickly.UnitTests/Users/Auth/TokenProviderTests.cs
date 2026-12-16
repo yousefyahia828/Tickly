@@ -34,6 +34,6 @@ public sealed class TokenProviderTests
 
         // Assert
         var jwt = new JsonWebTokenHandler().ReadJsonWebToken(token);
-        jwt.GetClaim(ClaimsPrincipalExtensions.SessionIdClaimType).Value.ShouldBe(sessionId.ToString());
+        jwt.GetClaim(CustomClaims.SessionId).Value.ShouldBe(sessionId.ToString());
     }
 }

@@ -40,7 +40,7 @@ public sealed class ClaimsPrincipalExtensionsTests
 
         if (sessionId is not null)
         {
-            claims.Add(new Claim(ClaimsPrincipalExtensions.SessionIdClaimType, sessionId));
+            claims.Add(new Claim(CustomClaims.SessionId, sessionId));
         }
 
         return new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
