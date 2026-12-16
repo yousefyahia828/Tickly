@@ -74,7 +74,7 @@ public sealed class LoginHandlerTests : BaseHandlerTest
         passwordHasher.Verify(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
 
         ITokenProvider tokenProvider = Substitute.For<ITokenProvider>();
-        tokenProvider.Create(Arg.Any<User>()).Returns("access-token");
+        tokenProvider.Create(Arg.Any<User>(), Arg.Any<Guid>()).Returns("access-token");
         tokenProvider.GenerateRefreshToken().Returns("refresh-token");
 
         IDateTimeProvider dateTimeProvider = Substitute.For<IDateTimeProvider>();
@@ -108,6 +108,7 @@ public sealed class LoginHandlerTests : BaseHandlerTest
         refreshToken.DeviceName.ShouldBe("Chrome on Windows");
         refreshToken.IpAddress.ShouldBe("203.0.113.7");
         refreshToken.LastUsedOnUtc.ShouldBe(dateTimeProvider.UtcNow);
+        tokenProvider.Received(1).Create(Arg.Any<User>(), refreshToken.Id);
     }
 
     private static async Task SeedUserAsync(ApplicationDbContext context)

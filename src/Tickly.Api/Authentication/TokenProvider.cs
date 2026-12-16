@@ -11,7 +11,7 @@ internal sealed class TokenProvider(
     IConfiguration configuration,
     IDateTimeProvider dateTimeProvider) : ITokenProvider
 {
-    public string Create(User user)
+    public string Create(User user, Guid sessionId)
     {
         var utcNow = dateTimeProvider.UtcNow;
 
@@ -26,7 +26,8 @@ internal sealed class TokenProvider(
             [
                 new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
                 new Claim(JwtRegisteredClaimNames.Email, user.Email),
-                new Claim(JwtRegisteredClaimNames.EmailVerified, user.EmailVerified.ToString())
+                new Claim(JwtRegisteredClaimNames.EmailVerified, user.EmailVerified.ToString()),
+                new Claim(CustomClaims.SessionId, sessionId.ToString())
             ]),
             NotBefore = utcNow,
             IssuedAt = utcNow,

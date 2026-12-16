@@ -15,13 +15,15 @@ internal static class Mappings
 
     public static ChangePassword.Command ToCommand(
         this ChangePassword.Request request,
-        Guid userId)
+        Guid userId,
+        Guid? currentSessionId)
     {
         return new(
             userId,
             request.CurrentPassword,
             request.NewPassword,
             request.ConfirmNewPassword,
-            request.RevokeOtherSessions);
+            request.RevokeOtherSessions,
+            currentSessionId);
     }
 }

@@ -37,7 +37,7 @@ public static class Refresh
                 return UserErrors.InvalidRefreshToken;
             }
 
-            var newAccessToken = tokenProvider.Create(refreshToken.User);
+            var newAccessToken = tokenProvider.Create(refreshToken.User, refreshToken.Id);
             var newRefreshToken = tokenProvider.GenerateRefreshToken();
             var utcNow = dateTimeProvider.UtcNow;
 

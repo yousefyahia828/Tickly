@@ -1,6 +1,5 @@
 ﻿using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
 using Tickly.Api.Common.Extensions;
 
 namespace Tickly.Api.Users.Features.Info;
@@ -13,14 +12,13 @@ public static class ChangePassword
         string ConfirmNewPassword,
         bool RevokeOtherSessions = false);
 
-    public sealed record Response(string? NewRefreshToken, DateTime? Expiration);
-
     internal sealed record Command(
         Guid UserId,
         string CurrentPassword,
         string NewPassword,
         string ConfirmNewPassword,
-        bool RevokeOtherSessions = false) : ICommand<Response>;
+        bool RevokeOtherSessions = false,
+        Guid? CurrentSessionId = null) : ICommand;
 
     internal sealed class Validator : FailFastValidator<Command>
     {
@@ -40,15 +38,9 @@ public static class ChangePassword
 
     internal sealed class Handler(
         ApplicationDbContext dbContext,
-        IPasswordHasher passwordHasher,
-        ITokenProvider tokenProvider,
-        IDateTimeProvider dateTimeProvider,
-        IOptions<RefreshTokenSettings> refreshOptions)
-        : ICommandHandler<Command, Response>
+        IPasswordHasher passwordHasher) : ICommandHandler<Command>
     {
-        private readonly RefreshTokenSettings _refreshSettings = refreshOptions.Value;
-
-        public async Task<Result<Response>> Handle(
+        public async Task<Result> Handle(
             Command command,
             CancellationToken cancellationToken)
         {
@@ -73,35 +65,20 @@ public static class ChangePassword
 
             user.ChangePassword(passwordHasher.Hash(command.NewPassword));
 
-            string? refreshToken = null;
-            DateTime? expiration = null;
+            await dbContext.SaveChangesAsync(cancellationToken);
 
             if (command.RevokeOtherSessions)
             {
+                // The current session stays signed in. Without a session id (the endpoint requires one) nothing
+                // matches it, so every session of the user is revoked.
+                var currentSessionId = command.CurrentSessionId ?? Guid.Empty;
+
                 await dbContext.RefreshTokens
-                    .Where(t => t.UserId == command.UserId)
+                    .Where(t => t.UserId == command.UserId && t.Id != currentSessionId)
                     .ExecuteDeleteAsync(cancellationToken);
-
-                refreshToken = tokenProvider.GenerateRefreshToken();
-
-                var utcNow = dateTimeProvider.UtcNow;
-                expiration = utcNow.AddDays(_refreshSettings.ExpirationInDays);
-
-                var refreshTokenEntity = new RefreshToken
-                {
-                    Id = Guid.CreateVersion7(),
-                    UserId = command.UserId,
-                    Token = refreshToken,
-                    CreatedOnUtc = utcNow,
-                    ExpiresOnUtc = expiration.Value
-                };
-
-                await dbContext.RefreshTokens.AddAsync(refreshTokenEntity, cancellationToken);
             }
 
-            await dbContext.SaveChangesAsync(cancellationToken);
-
-            return new Response(refreshToken, expiration);
+            return Unit.Value;
         }
     }
 
@@ -116,17 +93,18 @@ public static class ChangePassword
                 ISender sender,
                 CancellationToken cancellationToken) =>
             {
-                var command = request.ToCommand(userContext.UserId);
+                var sessionId = httpContext.User.GetSessionId();
+
+                // An access token issued before session ids existed has none: a refresh gives one that does,
+                // and the web app retries the request by itself.
+                if (request.RevokeOtherSessions && sessionId is null)
+                {
+                    return Results.Unauthorized();
+                }
+
+                var command = request.ToCommand(userContext.UserId, sessionId);
 
                 var result = await sender.Send(command, cancellationToken);
-
-                if (result.IsSuccess && command.RevokeOtherSessions)
-                {
-                    CookieHelpers.SetRefreshCookie(
-                        httpContext,
-                        result.Value.NewRefreshToken!,
-                        result.Value.Expiration!.Value);
-                }
 
                 return result.Match(Results.NoContent, CustomResults.Problem);
             })

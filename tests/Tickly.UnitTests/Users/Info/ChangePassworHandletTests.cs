@@ -22,11 +22,7 @@ public sealed class ChangePasswordHandlerTests : BaseHandlerTest
         var userId = Guid.NewGuid();
         using var context = CreateDbContext();
         var passwordHasher = Substitute.For<IPasswordHasher>();
-        var handler = new ChangePassword.Handler(
-            context, passwordHasher,
-            Substitute.For<ITokenProvider>(),
-            Substitute.For<IDateTimeProvider>(),
-            Substitute.For<IOptions<RefreshTokenSettings>>());
+        var handler = new ChangePassword.Handler(context, passwordHasher);
 
         // Act
         var result = await handler.Handle(new ChangePassword.Command(userId, CurrentPassword, NewPassword, NewPassword), CancellationToken.None);
@@ -48,11 +44,7 @@ public sealed class ChangePasswordHandlerTests : BaseHandlerTest
 
         var passwordHasher = Substitute.For<IPasswordHasher>();
         passwordHasher.Verify(CurrentPassword, CurrentHash).Returns(false);
-        var handler = new ChangePassword.Handler(
-            context, passwordHasher,
-            Substitute.For<ITokenProvider>(),
-            Substitute.For<IDateTimeProvider>(),
-            Substitute.For<IOptions<RefreshTokenSettings>>());
+        var handler = new ChangePassword.Handler(context, passwordHasher);
 
         // Act
         var result = await handler.Handle(new ChangePassword.Command(userId, CurrentPassword, NewPassword, NewPassword), CancellationToken.None);
@@ -77,11 +69,7 @@ public sealed class ChangePasswordHandlerTests : BaseHandlerTest
         var passwordHasher = Substitute.For<IPasswordHasher>();
         passwordHasher.Verify(CurrentPassword, CurrentHash).Returns(true);
         passwordHasher.Verify(CurrentPassword, CurrentHash).Returns(true);
-        var handler = new ChangePassword.Handler(
-            context, passwordHasher,
-            Substitute.For<ITokenProvider>(),
-            Substitute.For<IDateTimeProvider>(),
-            Substitute.For<IOptions<RefreshTokenSettings>>());
+        var handler = new ChangePassword.Handler(context, passwordHasher);
 
         // Act
         var result = await handler.Handle(
@@ -108,11 +96,7 @@ public sealed class ChangePasswordHandlerTests : BaseHandlerTest
         passwordHasher.Verify(CurrentPassword, CurrentHash).Returns(true);
         passwordHasher.Verify(NewPassword, CurrentHash).Returns(false);
         passwordHasher.Hash(NewPassword).Returns(NewHash);
-        var handler = new ChangePassword.Handler(
-            context, passwordHasher,
-            Substitute.For<ITokenProvider>(),
-            Substitute.For<IDateTimeProvider>(),
-            Substitute.For<IOptions<RefreshTokenSettings>>());
+        var handler = new ChangePassword.Handler(context, passwordHasher);
 
         // Act
         var result = await handler.Handle(new ChangePassword.Command(userId, CurrentPassword, NewPassword, NewPassword), CancellationToken.None);
@@ -124,6 +108,89 @@ public sealed class ChangePasswordHandlerTests : BaseHandlerTest
 
         var user = await context.Users.AsNoTracking().FirstAsync(u => u.Id == userId);
         user.PasswordHash.ShouldBe(NewHash);
+    }
+
+    [Fact]
+    public async Task Handle_Should_DeleteTheOtherSessionsAndKeepTheCurrentOne_WhenRevokeOtherSessionsIsTrue()
+    {
+        // Arrange
+        using var context = CreateDbContext();
+        var userId = await SeedUserAsync(context, CurrentHash);
+        var currentSessionId = await SeedSessionAsync(context, userId);
+        var otherSessionId = await SeedSessionAsync(context, userId);
+
+        var otherUser = User.Create("other", "user", "other@test.com", CurrentHash);
+        context.Users.Add(otherUser);
+        await context.SaveChangesAsync();
+        var strangersSessionId = await SeedSessionAsync(context, otherUser.Id);
+
+        var passwordHasher = Substitute.For<IPasswordHasher>();
+        passwordHasher.Verify(CurrentPassword, CurrentHash).Returns(true);
+        passwordHasher.Verify(NewPassword, CurrentHash).Returns(false);
+        passwordHasher.Hash(NewPassword).Returns(NewHash);
+        var handler = new ChangePassword.Handler(context, passwordHasher);
+
+        // Act
+        var result = await handler.Handle(
+            new ChangePassword.Command(
+                userId,
+                CurrentPassword,
+                NewPassword,
+                NewPassword,
+                RevokeOtherSessions: true,
+                CurrentSessionId: currentSessionId),
+            CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+
+        var remaining = await context.RefreshTokens.Select(t => t.Id).ToListAsync();
+        remaining.ShouldContain(currentSessionId);
+        remaining.ShouldContain(strangersSessionId);
+        remaining.ShouldNotContain(otherSessionId);
+    }
+
+    [Fact]
+    public async Task Handle_Should_KeepAllSessions_WhenRevokeOtherSessionsIsFalse()
+    {
+        // Arrange
+        using var context = CreateDbContext();
+        var userId = await SeedUserAsync(context, CurrentHash);
+        await SeedSessionAsync(context, userId);
+        await SeedSessionAsync(context, userId);
+
+        var passwordHasher = Substitute.For<IPasswordHasher>();
+        passwordHasher.Verify(CurrentPassword, CurrentHash).Returns(true);
+        passwordHasher.Verify(NewPassword, CurrentHash).Returns(false);
+        passwordHasher.Hash(NewPassword).Returns(NewHash);
+        var handler = new ChangePassword.Handler(context, passwordHasher);
+
+        // Act
+        var result = await handler.Handle(
+            new ChangePassword.Command(userId, CurrentPassword, NewPassword, NewPassword),
+            CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        (await context.RefreshTokens.CountAsync()).ShouldBe(2);
+    }
+
+    private static async Task<Guid> SeedSessionAsync(ApplicationDbContext dbContext, Guid userId)
+    {
+        var session = new RefreshToken
+        {
+            Id = Guid.CreateVersion7(),
+            UserId = userId,
+            Token = Guid.NewGuid().ToString("N"),
+            CreatedOnUtc = DateTime.UtcNow,
+            ExpiresOnUtc = DateTime.UtcNow.AddDays(7)
+        };
+
+        dbContext.RefreshTokens.Add(session);
+
+        await dbContext.SaveChangesAsync();
+
+        return session.Id;
     }
 
     private static async Task<Guid> SeedUserAsync(

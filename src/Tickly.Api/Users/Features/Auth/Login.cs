@@ -8,9 +8,9 @@ public static class Login
     public sealed record Command(string Email, string Password) : ICommand<AccessTokensResponse>;
 
     public sealed record AccessTokensResponse(
-    string AccessToken,
-    string RefreshToken,
-    DateTime RefreshTokenExpiration);
+        string AccessToken,
+        string RefreshToken,
+        DateTime RefreshTokenExpiration);
 
     public sealed record Response(string AccessToken);
 
@@ -38,13 +38,14 @@ public static class Login
                 return UserErrors.InvalidCredentials;
             }
 
-            var accessToken = tokenProvider.Create(user);
+            var sessionId = Guid.CreateVersion7();
+            var accessToken = tokenProvider.Create(user, sessionId);
             var refreshToken = tokenProvider.GenerateRefreshToken();
 
             var utcNow = dateTimeProvider.UtcNow;
             var refreshTokenEntity = new RefreshToken
             {
-                Id = Guid.CreateVersion7(),
+                Id = sessionId,
                 UserId = user.Id,
                 Token = refreshToken,
                 CreatedOnUtc = utcNow,

@@ -82,7 +82,7 @@ public sealed class RefreshHandlerTests : BaseHandlerTest
         await context.SaveChangesAsync();
 
         ITokenProvider tokenProvider = Substitute.For<ITokenProvider>();
-        tokenProvider.Create(Arg.Any<User>()).Returns("access-token");
+        tokenProvider.Create(Arg.Any<User>(), Arg.Any<Guid>()).Returns("access-token");
         tokenProvider.GenerateRefreshToken().Returns("new-refresh-token");
 
         IDateTimeProvider dateTimeProvider = Substitute.For<IDateTimeProvider>();
@@ -121,6 +121,7 @@ public sealed class RefreshHandlerTests : BaseHandlerTest
         refreshToken.DeviceName.ShouldBe("Firefox on Linux");
         refreshToken.IpAddress.ShouldBe("198.51.100.4");
         refreshToken.LastUsedOnUtc.ShouldBe(utcNow);
+        tokenProvider.Received(1).Create(Arg.Any<User>(), refreshToken.Id);
     }
 
     private static void SeedRefreshToken(ApplicationDbContext context, Guid userId, DateTime expiration)
