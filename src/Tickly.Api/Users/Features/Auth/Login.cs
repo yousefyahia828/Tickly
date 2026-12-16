@@ -19,7 +19,8 @@ public static class Login
         IPasswordHasher passwordHasher,
         ITokenProvider tokenProvider,
         IDateTimeProvider dateTimeProvider,
-        IOptions<RefreshTokenSettings> options)
+        IOptions<RefreshTokenSettings> options,
+        IClientInfo clientInfo)
         : ICommandHandler<Command, AccessTokensResponse>
     {
         private readonly RefreshTokenSettings _refreshTokenSettings = options.Value;
@@ -47,7 +48,10 @@ public static class Login
                 UserId = user.Id,
                 Token = refreshToken,
                 CreatedOnUtc = utcNow,
-                ExpiresOnUtc = utcNow.AddDays(_refreshTokenSettings.ExpirationInDays)
+                ExpiresOnUtc = utcNow.AddDays(_refreshTokenSettings.ExpirationInDays),
+                DeviceName = clientInfo.DeviceName,
+                IpAddress = clientInfo.IpAddress,
+                LastUsedOnUtc = utcNow
             };
 
             await dbContext.RefreshTokens.AddAsync(refreshTokenEntity, cancellationToken);

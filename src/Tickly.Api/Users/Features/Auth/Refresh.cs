@@ -18,7 +18,8 @@ public static class Refresh
         ApplicationDbContext dbContext,
         IDateTimeProvider dateTimeProvider,
         ITokenProvider tokenProvider,
-        IOptions<RefreshTokenSettings> refreshTokenOptions)
+        IOptions<RefreshTokenSettings> refreshTokenOptions,
+        IClientInfo clientInfo)
         : ICommandHandler<Command, AccessTokensResponse>
     {
         private readonly RefreshTokenSettings _refreshTokenOptions = refreshTokenOptions.Value;
@@ -42,6 +43,18 @@ public static class Refresh
 
             refreshToken.Token = newRefreshToken;
             refreshToken.ExpiresOnUtc = utcNow.AddDays(_refreshTokenOptions.ExpirationInDays);
+            refreshToken.LastUsedOnUtc = utcNow;
+
+            // The latest device and IP win, so a session used from somewhere new shows up in the sessions list.
+            if (!string.IsNullOrWhiteSpace(clientInfo.DeviceName))
+            {
+                refreshToken.DeviceName = clientInfo.DeviceName;
+            }
+
+            if (!string.IsNullOrWhiteSpace(clientInfo.IpAddress))
+            {
+                refreshToken.IpAddress = clientInfo.IpAddress;
+            }
 
             await dbContext.SaveChangesAsync(cancellationToken);
 

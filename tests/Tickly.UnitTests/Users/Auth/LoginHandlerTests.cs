@@ -22,7 +22,8 @@ public sealed class LoginHandlerTests : BaseHandlerTest
             Substitute.For<IPasswordHasher>(),
             Substitute.For<ITokenProvider>(),
             Substitute.For<IDateTimeProvider>(),
-            Substitute.For<IOptions<RefreshTokenSettings>>());
+            Substitute.For<IOptions<RefreshTokenSettings>>(),
+            Substitute.For<IClientInfo>());
 
         // Act
         var result = await handler.Handle(
@@ -49,7 +50,8 @@ public sealed class LoginHandlerTests : BaseHandlerTest
             passwordHasher,
             Substitute.For<ITokenProvider>(),
             Substitute.For<IDateTimeProvider>(),
-            Substitute.For<IOptions<RefreshTokenSettings>>());
+            Substitute.For<IOptions<RefreshTokenSettings>>(),
+            Substitute.For<IClientInfo>());
 
         // Act
         var result = await handler.Handle(
@@ -84,7 +86,11 @@ public sealed class LoginHandlerTests : BaseHandlerTest
             ExpirationInDays = 7
         });
 
-        var handler = new Login.Handler(context, passwordHasher, tokenProvider, dateTimeProvider, options);
+        IClientInfo clientInfo = Substitute.For<IClientInfo>();
+        clientInfo.DeviceName.Returns("Chrome on Windows");
+        clientInfo.IpAddress.Returns("203.0.113.7");
+
+        var handler = new Login.Handler(context, passwordHasher, tokenProvider, dateTimeProvider, options, clientInfo);
 
         // Act
         var result = await handler.Handle(
@@ -99,6 +105,9 @@ public sealed class LoginHandlerTests : BaseHandlerTest
         RefreshToken refreshToken = await context.RefreshTokens.SingleAsync();
         refreshToken.Token.ShouldBe("refresh-token");
         refreshToken.ExpiresOnUtc.ShouldBeGreaterThan(dateTimeProvider.UtcNow);
+        refreshToken.DeviceName.ShouldBe("Chrome on Windows");
+        refreshToken.IpAddress.ShouldBe("203.0.113.7");
+        refreshToken.LastUsedOnUtc.ShouldBe(dateTimeProvider.UtcNow);
     }
 
     private static async Task SeedUserAsync(ApplicationDbContext context)

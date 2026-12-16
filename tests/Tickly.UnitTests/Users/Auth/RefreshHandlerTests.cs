@@ -20,7 +20,8 @@ public sealed class RefreshHandlerTests : BaseHandlerTest
             context,
             Substitute.For<IDateTimeProvider>(),
             Substitute.For<ITokenProvider>(),
-            Substitute.For<IOptions<RefreshTokenSettings>>());
+            Substitute.For<IOptions<RefreshTokenSettings>>(),
+            Substitute.For<IClientInfo>());
 
         // Act
         var result = await handler.Handle(
@@ -56,7 +57,8 @@ public sealed class RefreshHandlerTests : BaseHandlerTest
             context,
             dateTimeProvider,
             Substitute.For<ITokenProvider>(),
-            settings);
+            settings,
+            Substitute.For<IClientInfo>());
 
         // Act
         var result = await handler.Handle(
@@ -92,11 +94,16 @@ public sealed class RefreshHandlerTests : BaseHandlerTest
             ExpirationInDays = 7
         });
 
+        IClientInfo clientInfo = Substitute.For<IClientInfo>();
+        clientInfo.DeviceName.Returns("Firefox on Linux");
+        clientInfo.IpAddress.Returns("198.51.100.4");
+
         var handler = new Refresh.Handler(
             context,
             dateTimeProvider,
             tokenProvider,
-            options);
+            options,
+            clientInfo);
 
         // Act
         var result = await handler.Handle(
@@ -111,6 +118,9 @@ public sealed class RefreshHandlerTests : BaseHandlerTest
         var refreshToken = await context.RefreshTokens.SingleAsync();
         refreshToken.Token.ShouldBe(result.Value.RefreshToken);
         refreshToken.ExpiresOnUtc.ShouldBe(result.Value.RefreshTokenExpiration);
+        refreshToken.DeviceName.ShouldBe("Firefox on Linux");
+        refreshToken.IpAddress.ShouldBe("198.51.100.4");
+        refreshToken.LastUsedOnUtc.ShouldBe(utcNow);
     }
 
     private static void SeedRefreshToken(ApplicationDbContext context, Guid userId, DateTime expiration)

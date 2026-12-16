@@ -180,6 +180,7 @@ public static class DependencyInjection
 
             services.AddHttpContextAccessor();
             services.AddScoped<IUserContext, UserContext>();
+            services.AddScoped<IClientInfo, ClientInfo>();
             services.AddSingleton<IPasswordHasher, PasswordHasher>();
             services.AddSingleton<ITokenProvider, TokenProvider>();
             services.AddSingleton<LinkFactory>();
