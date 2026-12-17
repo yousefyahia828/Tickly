@@ -211,13 +211,13 @@ function deviceSessions(user) {
   d.sessions ??= {};
   if (!d.sessions[user.id]) {
     d.sessions[user.id] = [
-      { id: CURRENT_SESSION, deviceName: 'Chrome on Windows', ipAddress: '203.0.113.24', createdOnUtc: iso(-2 * H) },
-      { id: uid(), deviceName: 'Safari on iOS', ipAddress: '198.51.100.12', createdOnUtc: iso(-3 * D), lastUsedOnUtc: iso(-25 * 60e3) },
-      { id: uid(), deviceName: 'Firefox on Linux', ipAddress: '192.0.2.77', createdOnUtc: iso(-6 * D), lastUsedOnUtc: iso(-2 * H) },
-      { id: uid(), deviceName: 'Edge on Windows', ipAddress: '203.0.113.90', createdOnUtc: iso(-1 * D), lastUsedOnUtc: iso(-3 * 60e3) },
-      { id: uid(), deviceName: 'Chrome on Android', ipAddress: '198.51.100.201', createdOnUtc: iso(-4 * D), lastUsedOnUtc: iso(-26 * H) },
-      { id: uid(), deviceName: 'Safari on macOS', ipAddress: '192.0.2.5', createdOnUtc: iso(-5 * D), lastUsedOnUtc: iso(-4 * D) },
-      { id: uid(), deviceName: 'Unknown device', ipAddress: null, createdOnUtc: iso(-6 * D) },
+      { id: CURRENT_SESSION, deviceName: 'Chrome on Windows', createdOnUtc: iso(-2 * H) },
+      { id: uid(), deviceName: 'Safari on iOS', createdOnUtc: iso(-3 * D), lastUsedOnUtc: iso(-25 * 60e3) },
+      { id: uid(), deviceName: 'Firefox on Linux', createdOnUtc: iso(-6 * D), lastUsedOnUtc: iso(-2 * H) },
+      { id: uid(), deviceName: 'Edge on Windows', createdOnUtc: iso(-1 * D), lastUsedOnUtc: iso(-3 * 60e3) },
+      { id: uid(), deviceName: 'Chrome on Android', createdOnUtc: iso(-4 * D), lastUsedOnUtc: iso(-26 * H) },
+      { id: uid(), deviceName: 'Safari on macOS', createdOnUtc: iso(-5 * D), lastUsedOnUtc: iso(-4 * D) },
+      { id: uid(), deviceName: 'Unknown device', createdOnUtc: iso(-6 * D) },
     ];
     save();
   }

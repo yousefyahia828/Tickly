@@ -197,3 +197,6 @@ export function applyNotificationChange(items, change) {
     default: return items;
   }
 }
+
+// A 404 on delete/dismiss/revoke means the thing is already gone, which is the outcome the user asked for.
+export const isNotFound = (error) => error?.response?.status === 404;

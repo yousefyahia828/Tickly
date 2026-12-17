@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { usersApi } from '../../api';
 import { errorMessage } from '../../api/client';
 import { notify } from '../../notify';
-import { asUtc, timeAgo } from '../../utils';
+import { asUtc, isNotFound, timeAgo } from '../../utils';
 import useNow from '../../hooks/useNow';
 import Icon from '../../Components/Icon';
 import Modal from '../../Components/Modal';
@@ -35,11 +35,10 @@ function SessionCard({ session, now, current = false, busy = false, leaving = fa
             ? <span className="sx-live"><i className="sx-dot" />Active now</span>
             : <><Icon name="clock" />Last active <strong>{timeAgo(session.lastUsedOnUtc)}</strong></>}
         </li>
-        <li><Icon name="globe" />{session.ipAddress ? <strong>{session.ipAddress}</strong> : 'IP address unavailable'}</li>
         <li><Icon name="calendar" />Signed in <strong>{signedInAt(session.createdOnUtc)}</strong></li>
       </ul>
       {!current && (
-        <button type="button" className="btn small sx-signout" disabled={busy} onClick={() => onSignOut(session)}>
+        <button type="button" className="btn small sx-signout" disabled={busy || leaving} onClick={() => onSignOut(session)}>
           <Icon name="logout" /> {busy ? 'Signing out…' : 'Sign out'}
         </button>
       )}
@@ -106,18 +105,17 @@ export default function Sessions() {
     try {
       await usersApi.revokeSession(session.id);
       notify.success(`${parseDevice(session.deviceName).label} was signed out.`);
-      setLeaving((ids) => new Set(ids).add(session.id));
-      setTimeout(() => setSessions((list) => list.filter((s) => s.id !== session.id)), LEAVE_MS);
     } catch (e) {
-      if (e?.response?.status === 404) {
-        notify.info('That device was already signed out.');
-        load({ silent: true });
-      } else {
+      // Already signed out (second click, or from another device): the card goes away all the same.
+      if (!isNotFound(e)) {
         notify.error(e);
+        setBusyId(null);
+        return;
       }
-    } finally {
-      setBusyId(null);
     }
+    setLeaving((ids) => new Set(ids).add(session.id));
+    setTimeout(() => setSessions((list) => list.filter((s) => s.id !== session.id)), LEAVE_MS);
+    setBusyId(null);
   };
 
   const signOutOthers = async () => {

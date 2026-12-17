@@ -10,7 +10,7 @@ import Modal from '../../Components/Modal';
 import SelectionBar from '../../Components/SelectionBar';
 import useSelection, { selectableProps } from '../../hooks/useSelection';
 import { typeMeta } from '../../notificationMeta';
-import { applyNotificationChange, asUtc, dueText, readNotificationBody, timeAgo } from '../../utils';
+import { applyNotificationChange, asUtc, dueText, isNotFound, readNotificationBody, timeAgo } from '../../utils';
 
 const LIMIT = 20;
 
@@ -124,7 +124,12 @@ export default function Notifications() {
       await notificationsApi.read(n.id);
       announceNotificationChange({ type: 'read', ids: [n.id] });
       refreshUnread();
-    } catch (e) { notify.error(e); }
+    } catch (e) {
+      if (isNotFound(e)) { // dismissed somewhere else: drop it from the list
+        announceNotificationChange({ type: 'remove', ids: [n.id] });
+        refreshUnread();
+      } else notify.error(e);
+    }
   };
   const markAll = async () => {
     try {
@@ -137,9 +142,12 @@ export default function Notifications() {
   const dismiss = async (n) => {
     try {
       await notificationsApi.dismiss(n.id);
-      announceNotificationChange({ type: 'remove', ids: [n.id] });
-      if (!n.isRead) refreshUnread();
-    } catch (e) { notify.error(e); }
+    } catch (e) {
+      // Already dismissed (double click, or another tab): the tile goes away all the same.
+      if (!isNotFound(e)) { notify.error(e); return; }
+    }
+    announceNotificationChange({ type: 'remove', ids: [n.id] });
+    if (!n.isRead) refreshUnread();
   };
 
   const performDelete = async () => {
