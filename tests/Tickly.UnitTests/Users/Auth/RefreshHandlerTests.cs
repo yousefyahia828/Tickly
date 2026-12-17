@@ -96,7 +96,6 @@ public sealed class RefreshHandlerTests : BaseHandlerTest
 
         IClientInfo clientInfo = Substitute.For<IClientInfo>();
         clientInfo.DeviceName.Returns("Firefox on Linux");
-        clientInfo.IpAddress.Returns("198.51.100.4");
 
         var handler = new Refresh.Handler(
             context,
@@ -119,7 +118,6 @@ public sealed class RefreshHandlerTests : BaseHandlerTest
         refreshToken.Token.ShouldBe(result.Value.RefreshToken);
         refreshToken.ExpiresOnUtc.ShouldBe(result.Value.RefreshTokenExpiration);
         refreshToken.DeviceName.ShouldBe("Firefox on Linux");
-        refreshToken.IpAddress.ShouldBe("198.51.100.4");
         refreshToken.LastUsedOnUtc.ShouldBe(utcNow);
         tokenProvider.Received(1).Create(Arg.Any<User>(), refreshToken.Id);
     }

@@ -3,6 +3,5 @@
 public interface IClientInfo
 {
     string? DeviceName { get; }
-
-    string? IpAddress { get; }
+    Guid? DeviceId { get; }
 }

@@ -1,15 +1,20 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
+using Npgsql;
 
 namespace Tickly.Api.Users.Features.Auth;
 
 public static class Login
 {
-    public sealed record Command(string Email, string Password) : ICommand<AccessTokensResponse>;
+    public sealed record Request(string Email, string Password);
+    public sealed record Command(
+        string Email,
+        string Password) : ICommand<AccessTokensResponse>;
 
     public sealed record AccessTokensResponse(
         string AccessToken,
         string RefreshToken,
+        Guid DeviceId,
         DateTime RefreshTokenExpiration);
 
     public sealed record Response(string AccessToken);
@@ -39,6 +44,8 @@ public static class Login
             }
 
             var sessionId = Guid.CreateVersion7();
+            var deviceId = clientInfo.DeviceId ?? Guid.NewGuid();
+
             var accessToken = tokenProvider.Create(user, sessionId);
             var refreshToken = tokenProvider.GenerateRefreshToken();
 
@@ -47,20 +54,40 @@ public static class Login
             {
                 Id = sessionId,
                 UserId = user.Id,
+                DeviceId = deviceId,
                 Token = refreshToken,
                 CreatedOnUtc = utcNow,
                 ExpiresOnUtc = utcNow.AddDays(_refreshTokenSettings.ExpirationInDays),
                 DeviceName = clientInfo.DeviceName,
-                IpAddress = clientInfo.IpAddress,
                 LastUsedOnUtc = utcNow
             };
 
-            await dbContext.RefreshTokens.AddAsync(refreshTokenEntity, cancellationToken);
-            await dbContext.SaveChangesAsync(cancellationToken);
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+                try
+                {
+                    await dbContext.RefreshTokens
+                        .Where(t => t.UserId == user.Id && t.DeviceId == deviceId)
+                        .ExecuteDeleteAsync(cancellationToken);
+
+                    dbContext.RefreshTokens.Add(refreshTokenEntity);
+                    await dbContext.SaveChangesAsync(cancellationToken);
+                    await tx.CommitAsync(cancellationToken);
+                    break;
+                }
+                catch (DbUpdateException ex)
+                    when (attempt == 0 &&
+                          ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+                {
+                    dbContext.ChangeTracker.Clear();
+                }
+            }
 
             return new AccessTokensResponse(
                 accessToken,
                 refreshToken,
+                deviceId,
                 refreshTokenEntity.ExpiresOnUtc);
         }
     }
@@ -70,11 +97,15 @@ public static class Login
         public void MapEndpoint(IEndpointRouteBuilder app)
         {
             app.MapPost("auth/login", async (
-                [FromBody] Command command,
+                [FromBody] Request request,
                 ISender sender,
                 HttpContext httpContext,
                 CancellationToken cancellationToken) =>
             {
+                var command = new Command(
+                    request.Email,
+                    request.Password);
+
                 var result = await sender.Send(command, cancellationToken);
 
                 if (result.IsSuccess)
@@ -83,6 +114,10 @@ public static class Login
                         httpContext,
                         result.Value.RefreshToken,
                         result.Value.RefreshTokenExpiration);
+
+                    CookieHelpers.SetDeviceIdCookie(
+                        httpContext,
+                        result.Value.DeviceId.ToString());
                 }
 
                 return result.Map(r => r.AccessToken).Match(

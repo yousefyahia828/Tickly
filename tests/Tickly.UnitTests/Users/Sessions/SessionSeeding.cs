@@ -31,7 +31,6 @@ internal static class SessionSeeding
         Guid userId,
         string? deviceName = null,
         DateTime? lastUsed = null,
-        string? ipAddress = null,
         DateTime? expiresOn = null)
     {
         var session = new RefreshToken
@@ -40,7 +39,6 @@ internal static class SessionSeeding
             UserId = userId,
             Token = Guid.NewGuid().ToString("N"),
             DeviceName = deviceName,
-            IpAddress = ipAddress,
             CreatedOnUtc = UtcNow.AddDays(-1),
             LastUsedOnUtc = lastUsed,
             ExpiresOnUtc = expiresOn ?? UtcNow.AddDays(6)

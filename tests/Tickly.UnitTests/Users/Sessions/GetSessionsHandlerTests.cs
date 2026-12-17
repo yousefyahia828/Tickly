@@ -16,7 +16,7 @@ public sealed class GetSessionsHandlerTests : BaseHandlerTest
         var current = SessionSeeding.AddSession(
             context, userId, "Chrome on Windows", lastUsed: SessionSeeding.UtcNow.AddHours(-3));
         var recent = SessionSeeding.AddSession(
-            context, userId, "Safari on iOS", lastUsed: SessionSeeding.UtcNow.AddMinutes(-5), ipAddress: "203.0.113.7");
+            context, userId, "Safari on iOS", lastUsed: SessionSeeding.UtcNow.AddMinutes(-5));
         var legacy = SessionSeeding.AddSession(context, userId);
         SessionSeeding.AddSession(
             context, userId, "Expired", lastUsed: SessionSeeding.UtcNow.AddDays(-9),
@@ -35,7 +35,6 @@ public sealed class GetSessionsHandlerTests : BaseHandlerTest
         result.Value.Select(s => s.Id).ToArray().ShouldBe(new[] { current, recent, legacy });
         result.Value.Count(s => s.IsCurrent).ShouldBe(1);
         result.Value[0].IsCurrent.ShouldBeTrue();
-        result.Value[1].IpAddress.ShouldBe("203.0.113.7");
 
         // A session created before device info was recorded
         result.Value[2].DeviceName.ShouldBe(DeviceNameParser.UnknownDevice);

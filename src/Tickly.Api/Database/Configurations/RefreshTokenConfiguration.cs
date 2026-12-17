@@ -16,7 +16,7 @@ internal sealed class RefreshTokenConfiguration
 
         builder.Property(x => x.DeviceName).HasMaxLength(100);
 
-        builder.Property(x => x.IpAddress).HasMaxLength(45);
+        builder.HasIndex(x => new { x.UserId, x.DeviceId }).IsUnique();
 
         builder.HasIndex(x => x.Token).IsUnique();
     }

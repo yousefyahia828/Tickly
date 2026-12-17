@@ -88,7 +88,6 @@ public sealed class LoginHandlerTests : BaseHandlerTest
 
         IClientInfo clientInfo = Substitute.For<IClientInfo>();
         clientInfo.DeviceName.Returns("Chrome on Windows");
-        clientInfo.IpAddress.Returns("203.0.113.7");
 
         var handler = new Login.Handler(context, passwordHasher, tokenProvider, dateTimeProvider, options, clientInfo);
 
@@ -106,7 +105,6 @@ public sealed class LoginHandlerTests : BaseHandlerTest
         refreshToken.Token.ShouldBe("refresh-token");
         refreshToken.ExpiresOnUtc.ShouldBeGreaterThan(dateTimeProvider.UtcNow);
         refreshToken.DeviceName.ShouldBe("Chrome on Windows");
-        refreshToken.IpAddress.ShouldBe("203.0.113.7");
         refreshToken.LastUsedOnUtc.ShouldBe(dateTimeProvider.UtcNow);
         tokenProvider.Received(1).Create(Arg.Any<User>(), refreshToken.Id);
     }

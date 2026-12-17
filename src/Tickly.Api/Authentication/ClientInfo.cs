@@ -3,8 +3,6 @@
 internal sealed class ClientInfo(
     IHttpContextAccessor httpContextAccessor) : IClientInfo
 {
-    private const int MaxIpLength = 45; // an IPv6 address written as text
-
     public string? DeviceName
     {
         get
@@ -17,25 +15,22 @@ internal sealed class ClientInfo(
         }
     }
 
-    public string? IpAddress
+    public Guid? DeviceId
     {
         get
         {
-            var address = httpContextAccessor.HttpContext?.Connection.RemoteIpAddress;
+            var httpContext = httpContextAccessor.HttpContext;
 
-            if (address is null)
+            var deviceIdCookie = httpContext?.Request.Cookies[CookieHelpers.DeviceIdCookieName];
+
+            if (string.IsNullOrWhiteSpace(deviceIdCookie) ||
+                !Guid.TryParse(deviceIdCookie, out var deviceId) ||
+                deviceId == Guid.Empty)
             {
                 return null;
             }
 
-            if (address.IsIPv4MappedToIPv6)
-            {
-                address = address.MapToIPv4();
-            }
-
-            var text = address.ToString();
-
-            return text.Length > MaxIpLength ? text[..MaxIpLength] : text;
+            return deviceId;
         }
     }
 }

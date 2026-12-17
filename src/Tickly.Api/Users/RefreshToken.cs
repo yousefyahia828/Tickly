@@ -6,7 +6,7 @@ public sealed class RefreshToken : UserToken
 
     public string? DeviceName { get; set; }
 
-    public string? IpAddress { get; set; }
+    public Guid? DeviceId { get; set; }
 
     public DateTime? LastUsedOnUtc { get; set; }
 }

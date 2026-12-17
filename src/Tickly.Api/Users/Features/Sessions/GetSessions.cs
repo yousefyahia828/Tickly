@@ -5,7 +5,6 @@ public static class GetSessions
     public sealed record Response(
         Guid Id,
         string DeviceName,
-        string? IpAddress,
         DateTime CreatedOnUtc,
         DateTime LastUsedOnUtc,
         bool IsCurrent);
@@ -36,7 +35,6 @@ public static class GetSessions
                 .Select(t => new Response(
                     t.Id,
                     t.DeviceName ?? DeviceNameParser.UnknownDevice,
-                    t.IpAddress,
                     t.CreatedOnUtc,
                     t.LastUsedOnUtc ?? t.CreatedOnUtc,
                     t.Id == query.CurrentSessionId))
