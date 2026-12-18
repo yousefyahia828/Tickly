@@ -165,6 +165,10 @@ body { user-select: auto; }
 }
 .field input:focus, .field select:focus, .field textarea:focus, .filters input:focus, .filters select:focus { border-color: var(--lamp-accent); box-shadow: 0 0 0 3px var(--lamp-focus-glow); }
 .field textarea { resize: vertical; }
+.field textarea.auto-textarea { resize: none; line-height: 1.45; }
+.field-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.field-label-row > label { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+.field .field-aside { font-size: 0.72rem; font-weight: 500; color: var(--text-dim); font-variant-numeric: tabular-nums; }
 .field input:-webkit-autofill, .field input:-webkit-autofill:focus { -webkit-text-fill-color: var(--text-primary); caret-color: var(--text-primary); transition: background-color 600000s 0s, color 600000s 0s; }
 select option { background: #161920; }
 .check-row { display: flex; align-items: center; gap: 10px; font-size: 0.88rem; color: var(--text-muted); cursor: pointer; }
@@ -255,9 +259,12 @@ select option { background: #161920; }
 
 /* ---------- modal + public ---------- */
 .modal-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(5, 6, 9, 0.7); backdrop-filter: blur(4px); display: grid; place-items: center; padding: 16px; }
-.modal { width: 100%; max-width: 520px; max-height: 90vh; overflow: auto; background: #14171d; border: 1px solid var(--card-border); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.modal { width: 100%; max-width: 520px; max-height: 90vh; overflow: hidden; background: #14171d; border: 1px solid var(--card-border); border-radius: 20px; display: flex; flex-direction: column; }
 .modal.narrow { max-width: 400px; }
-.modal-head { display: flex; align-items: center; justify-content: space-between; }
+.modal.wide { max-width: 760px; }
+.modal-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 20px 22px 14px; }
+.modal-body { flex: 1 1 auto; min-height: 0; padding: 2px 10px 22px 22px; scrollbar-gutter: stable; } /* the gutter + 10px balance the 22px on the left */
+.modal-body-content { display: flex; flex-direction: column; gap: 14px; }
 .modal-head h2 { font-size: 1.15rem; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .public { min-height: 100vh; display: grid; place-items: center; padding: 20px; position: relative; z-index: 2; }
@@ -567,6 +574,13 @@ select option { background: #161920; }
 
 // ---- New todo: points toggle ---------------------------------------------------------------------
 .todo-options { align-items: flex-end; }
+.todo-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.todo-form-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.todo-form-col > .field, .todo-form-col > .check-card { flex: none; }
+.todo-form > .form-error, .todo-form > .modal-actions { grid-column: 1 / -1; }
+@media (min-width: 700px) {
+  .todo-form.is-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 22px; }
+}
 .check-card { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 8px 14px; border: 1px solid var(--input-border); border-radius: 12px; background: var(--input-bg); cursor: pointer; transition: border-color 0.15s, background-color 0.15s; }
 .check-card input { flex: none; width: 18px; height: 18px; accent-color: var(--lamp-accent); }
 .check-card-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }

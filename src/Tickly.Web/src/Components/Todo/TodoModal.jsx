@@ -3,6 +3,7 @@ import { toast } from 'react-toastify';
 import { PRIORITY_OPTIONS, priorityToInt, todosApi } from '../../api';
 import { errorMessage } from '../../api/client';
 import useFormErrors from '../../hooks/useFormErrors';
+import AutoTextarea from '../Form/AutoTextarea';
 import FormField from '../Form/FormField';
 import { controlProps } from '../Form/controlProps';
 import { dueToPayload, initialDue, validateDue } from '../../utils';
@@ -11,6 +12,7 @@ import Select from '../ui/Select';
 import DueInput from './DueInput';
 
 const KNOWN_FIELDS = ['title', 'description', 'dueOnUtc', 'dueInMinutes'];
+const DESCRIPTION_MAX = 200; // the API's limit
 
 // Create (todo = null) or edit. When editing, only title and description change here:
 // due date and priority decide the points, so they have their own actions.
@@ -56,28 +58,32 @@ export default function TodoModal({ todo, onClose, onSaved }) {
   };
 
   return (
-    <Modal title={editing ? 'Edit todo' : 'New todo'} onClose={onClose}>
-      <form className="stack" onSubmit={submit}>
-        <FormField id="title" label="Title" error={fields.title}>
-          <input {...controlProps('title', fields.title)} autoFocus value={form.title} onChange={set('title')} disabled={loading} />
-        </FormField>
-        <FormField id="description" label="Description" error={fields.description}>
-          <textarea {...controlProps('description', fields.description)} rows="3" value={form.description} onChange={set('description')} disabled={loading} />
-        </FormField>
-        {!editing && (
-          <div className="field-row todo-options">
+    <Modal title={editing ? 'Edit todo' : 'New todo'} onClose={onClose} wide={!editing}>
+      {/* Creating: two columns on a wide screen (text on the left, scoring and due date on the right) so it stays short. */}
+      <form className={`todo-form${editing ? '' : ' is-split'}`} onSubmit={submit}>
+        <div className="todo-form-col">
+          <FormField id="title" label="Title" error={fields.title}>
+            <input {...controlProps('title', fields.title)} autoFocus value={form.title} onChange={set('title')} disabled={loading} />
+          </FormField>
+          <FormField id="description" label="Description" error={fields.description} aside={`${form.description.length}/${DESCRIPTION_MAX}`}>
+            <AutoTextarea {...controlProps('description', fields.description)} minRows={3} maxRows={6} maxLength={DESCRIPTION_MAX}
+              value={form.description} onChange={set('description')} disabled={loading} />
+          </FormField>
+          {!editing && (
             <div className="field"><span>Priority</span>
               <Select label="Priority" value={form.priority} onChange={(v) => setForm((f) => ({ ...f, priority: v }))} options={PRIORITY_OPTIONS} />
             </div>
+          )}
+        </div>
+        {!editing && (
+          <div className="todo-form-col">
             <label className={`check-card${form.isScored ? ' is-on' : ''}`}>
               <input type="checkbox" checked={form.isScored} onChange={set('isScored')} />
               <span className="check-card-text"><strong>Earn points</strong><small>{form.isScored ? 'Due at least 6 h from now' : 'No points for this todo'}</small></span>
             </label>
+            <DueInput value={due} scored={form.isScored} error={fields.dueOnUtc || fields.dueInMinutes || dueError}
+              onChange={(next) => { setDueError(''); clearField('dueOnUtc'); clearField('dueInMinutes'); setDue(next); }} />
           </div>
-        )}
-        {!editing && (
-          <DueInput value={due} scored={form.isScored} error={fields.dueOnUtc || fields.dueInMinutes || dueError}
-            onChange={(next) => { setDueError(''); clearField('dueOnUtc'); clearField('dueInMinutes'); setDue(next); }} />
         )}
         {(error || loadError) && <p className="form-error" role="alert">{error || loadError}</p>}
         <div className="modal-actions">
