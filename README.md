@@ -2,9 +2,9 @@
 
 # Tickly
 
-**A gamified, full-stack to-do app: earn points, level up, and stay focused with built-in Pomodoro sessions.**
+**Turn your to-do list into a game: earn points, level up, and stay focused with built-in Pomodoro sessions.**
 
-Built with **.NET 10**, **React 19**, **PostgreSQL** and **SignalR**.
+A full-stack, real-time task manager built with **.NET 10**, **React 19**, **PostgreSQL** and **SignalR**.
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-tickly.up.railway.app-F5A623?style=for-the-badge)](https://tickly.up.railway.app/)
 
@@ -14,7 +14,9 @@ Built with **.NET 10**, **React 19**, **PostgreSQL** and **SignalR**.
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-EF%20Core-4169E1?logo=postgresql&logoColor=white)
 ![SignalR](https://img.shields.io/badge/Realtime-SignalR-0078D4)
 ![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-170%2B-brightgreen)
+![Tests](https://img.shields.io/badge/tests-300%2B-brightgreen)
+
+[**Live demo**](https://tickly.up.railway.app/) · [Screenshots](#screenshots) · [Features](#features) · [Architecture](#architecture) · [Getting started](#getting-started)
 
 </div>
 
@@ -42,51 +44,52 @@ Built with **.NET 10**, **React 19**, **PostgreSQL** and **SignalR**.
 
 Tickly is a multi-user to-do application that turns task management into a small game. Every user keeps a private list of todos with a priority and a due date. Todos can be **scored**: finishing them on time earns points, finishing them early earns a bonus, and letting them slip costs points. Points unlock levels, and each level raises the number of active todos a user can hold.
 
-Around that core, Tickly provides reminders (in-app, real-time and by email), a Pomodoro focus timer tied to a specific todo, a points history, and a complete account system with email verification and password recovery.
+Around that core, Tickly adds reminders (in-app, real-time and by email), a Pomodoro focus timer tied to a specific todo, a points history, and a complete account system with email verification, password recovery and a devices and sessions page.
+
+**Highlights**
+
+- **Gamified todos.** Opt-in scored todos with points, early bonuses, overdue penalties, five levels and a daily limit against farming.
+- **Pomodoro focus.** Start a focus session on any todo, with enforced breaks and automatic cleanup of abandoned sessions.
+- **Real-time reminders.** Due-soon and overdue alerts pushed live over SignalR, with email delivery through a transactional outbox.
+- **Secure accounts.** Short-lived JWTs, an `HttpOnly` refresh cookie, email verification, and a page to review and sign out your devices.
+- **Built to last.** CQRS, a rich domain model, domain events, cluster-safe background jobs, and architecture rules enforced by tests.
 
 > **Try it live:** https://tickly.up.railway.app/
 
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/dashboard.png" alt="Dashboard" width="850"/>
-  <br/><br/>
-  <b>Dashboard</b>
+  <img src="docs/screenshots/dashboard.png" alt="Dashboard" width="900"/>
   <br/>
-  <sub>Level, active slots and unread notifications at a glance, with todos grouped into Overdue, Due soon and Pending.</sub>
+  <b>Dashboard</b> · <sub>Level, active slots and unread notifications at a glance, with todos grouped into Overdue, Due soon and Pending.</sub>
 </p>
 
-<br/>
-
-<p align="center">
-  <img src="docs/screenshots/todos.png" alt="Todos" width="850"/>
-  <br/><br/>
-  <b>Todos</b>
-  <br/>
-  <sub>Search, filter, sort and manage every todo, with priority, status and scoring badges.</sub>
-</p>
-
-<br/>
-
-<p align="center">
-  <img src="docs/screenshots/notifications.png" alt="Notifications" width="850"/>
-  <br/><br/>
-  <b>Notifications</b>
-  <br/>
-  <sub>Live in-app notifications for level-ups and due-soon reminders.</sub>
-</p>
-
-<br/>
-
-<p align="center">
-  <img src="docs/screenshots/history.png" alt="History" width="850"/>
-  <br/><br/>
-  <b>History</b>
-  <br/>
-  <sub>A day-by-day record of every point earned or lost.</sub>
-</p>
-
-<br/>
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/todos.png" alt="Todos"/>
+      <br/><b>Todos</b>
+      <br/><sub>Search, filter, sort and manage every todo, with priority, status and scoring badges.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/devices%26sessions.png" alt="Devices and sessions"/>
+      <br/><b>Devices and sessions</b>
+      <br/><sub>Every device that is signed in, with its operating system and browser. Sign out of one or all the others.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/notifications.png" alt="Notifications"/>
+      <br/><b>Notifications</b>
+      <br/><sub>Live in-app notifications for level-ups and due-soon reminders.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/history.png" alt="History"/>
+      <br/><b>History</b>
+      <br/><sub>A day-by-day record of every point earned or lost.</sub>
+    </td>
+  </tr>
+</table>
 
 ## Features
 
@@ -118,12 +121,14 @@ Around that core, Tickly provides reminders (in-app, real-time and by email), a 
 - Registration, login, logout and silent token refresh.
 - Email verification, forgot and reset password, change password.
 - Email change with confirmation and cancellation, username change, and account deletion.
+- **Devices and sessions.** One entry per browser or device, shown with its operating system and browser logo and when it was last active. Sign out of a single device or of every other device at once, and optionally sign out the others when changing your password.
 - Short-lived JWT access tokens with the refresh token kept in an `HttpOnly`, `Secure` cookie.
 - Fixed-window rate limiting, with a stricter policy on authentication endpoints.
 - Verified-email authorization policy on the main endpoints.
 
 **Frontend experience**
-- Responsive dark UI with animated landing page, count-up stats, and toast feedback.
+- Responsive dark UI with an animated landing page, count-up stats and toast feedback.
+- **Server-synced clock.** The API stamps every response with its time (`X-Server-Time`), and the UI computes countdowns, due labels and token expiry from it. A device with a wrong clock can no longer make reminders look early or late.
 - Built-in mock API (`VITE_USE_MOCK=true`) so the UI can run without a backend.
 
 ## Scoring and levels
@@ -195,60 +200,20 @@ Scored todos are locked while they are active, so points cannot be farmed by edi
 Tickly is a **modular monolith** organised as **vertical slices**: every business capability owns its entities, features, errors and domain events, and every use case is a single static feature class that contains its request, command or query, validator, handler and endpoint.
 
 ```mermaid
-flowchart TB
-    USER(["🔥 User - Browser"]):::user
+flowchart LR
+    User([User]) --> Web["React SPA<br/>served by nginx"]
+    Web -->|"REST /api"| API["ASP.NET Core API<br/>CQRS and domain events"]
+    Web <-.->|"SignalR /hubs"| API
+    API --> DB[("PostgreSQL")]
+    API --> Jobs["Quartz jobs<br/>outbox, reminders"]
+    Jobs --> DB
+    Jobs -->|"email"| Brevo["Brevo"]
+    API -.->|"telemetry"| Grafana["Grafana Cloud"]
 
-    subgraph EDGE["🌐 EDGE"]
-        WEB["⚛️ React 19 SPA<br/>Vite, served by nginx"]:::web
-    end
-
-    subgraph API["⚡ TICKLY.API - ASP.NET Core 10"]
-        direction TB
-        EP["🚪 Minimal API Endpoints<br/>JWT, rate limiting, policies"]:::api
-        PIPE["🧩 CQRS Pipeline<br/>logging, validation"]:::cqrs
-        HAND["🎯 Feature Handlers<br/>Todos, Scoring, Pomodoro, Users, Notifications"]:::cqrs
-        DOM["💎 Rich Domain Model<br/>entities and domain events"]:::domain
-        INT["🔌 EF Core Interceptor<br/>events to outbox, same transaction"]:::domain
-        HUBS["📡 SignalR Hubs<br/>live notifications and progress"]:::rt
-        JOBS["⏱️ Quartz Jobs<br/>outbox, due soon, overdue, pomodoro, cleanup"]:::jobs
-        EP --> PIPE
-        PIPE --> HAND
-        HAND --> DOM
-        DOM --> INT
-    end
-
-    subgraph DATA["🗄️ DATA"]
-        PG[("🐘 PostgreSQL<br/>app data, outbox, Quartz store")]:::db
-    end
-
-    subgraph EXT["☁️ EXTERNAL"]
-        BREVO["✉️ Brevo<br/>transactional email"]:::ext
-        GRAF["📈 Grafana Cloud<br/>OpenTelemetry via OTLP"]:::ext
-    end
-
-    USER ==> WEB
-    WEB ==>|"/api REST"| EP
-    WEB ==>|"WebSocket /hubs"| HUBS
-    INT ==> PG
-    JOBS ==>|"process outbox"| PG
-    JOBS --> HUBS
-    JOBS ==>|"send email"| BREVO
-    API -.->|"traces, metrics, logs"| GRAF
-
-    classDef user fill:#ff6a00,stroke:#ffd27a,stroke-width:3px,color:#1a0d00
-    classDef web fill:#2a1608,stroke:#ff9d2e,stroke-width:2px,color:#fff4e0
-    classDef api fill:#3a1a05,stroke:#ff7a00,stroke-width:2px,color:#fff4e0
-    classDef cqrs fill:#4a1f06,stroke:#ff5e00,stroke-width:2px,color:#fff4e0
-    classDef domain fill:#5a1e05,stroke:#ff4500,stroke-width:2px,color:#fff4e0
-    classDef rt fill:#2b0f2e,stroke:#ff4fa3,stroke-width:2px,color:#ffe8f4
-    classDef jobs fill:#3d2a05,stroke:#ffc400,stroke-width:2px,color:#fff9dc
-    classDef db fill:#06202b,stroke:#38bdf8,stroke-width:3px,color:#e6f7ff
-    classDef ext fill:#1a1a1a,stroke:#ffb347,stroke-width:2px,color:#fff4e0
-
-    style EDGE fill:#120c06,stroke:#ff8a00,stroke-width:2px,color:#ffb347
-    style API fill:#120804,stroke:#ff4500,stroke-width:3px,color:#ff9d2e
-    style DATA fill:#07141b,stroke:#38bdf8,stroke-width:2px,color:#7dd3fc
-    style EXT fill:#121212,stroke:#ffb347,stroke-width:2px,color:#ffb347
+    classDef accent fill:#ff9d2e,stroke:#b45f06,color:#1a0d00
+    classDef store fill:#38bdf8,stroke:#0369a1,color:#04202b
+    class User accent
+    class DB store
 ```
 
 **Key design decisions**
@@ -256,6 +221,7 @@ flowchart TB
 - **CQRS with the Result pattern.** Handlers return `Result<T>`, so failures are explicit values and never control-flow exceptions. A global exception handler converts anything unexpected into `ProblemDetails`.
 - **Domain events and the transactional outbox.** Entities raise domain events. An EF Core `SaveChanges` interceptor converts them into outbox messages inside the same transaction, and a Quartz job processes them with retries. This is what makes reminder and email delivery reliable.
 - **Rich domain model.** Business rules such as reminder calculation, completion, reopening and rescheduling live in the entities (`TodoItem`, `PomodoroSession`, `UserProgress`) rather than in handlers.
+- **Per-device sessions.** A long-lived `device_id` cookie ties each browser to a single refresh-token row, so signing in again from the same browser reuses its session instead of adding a duplicate. Access tokens carry a session id, which is how the API knows which entry is "this device".
 - **Cluster-safe background jobs.** Quartz uses a persistent PostgreSQL store, so a job runs on one node at a time. Jobs are registered and reconciled at startup, and their triggers are staggered.
 - **Architecture as code.** ArchUnitNET tests enforce module boundaries, naming, visibility and the colocation of request, handler and validator types inside their feature class. For example, `Todos` and `Users` cannot depend on each other, and `Todos` cannot depend on `Scoring`.
 - **Scalability notes.** The API is stateless. Running more than one instance requires a SignalR backplane, which is not included.
@@ -270,22 +236,27 @@ Tickly/
 │   │   ├── Scoring/                # Points, levels, history, score service
 │   │   ├── Pomodoro/               # Focus sessions and break rules
 │   │   ├── Notifications/          # In-app notifications and realtime push
-│   │   ├── Users/                  # Auth, profile, tokens, email flows
+│   │   ├── Users/                  # Auth, profile, sessions, email flows
+│   │   ├── Authentication/         # Tokens, cookies, password hashing, device info
+│   │   ├── Authorization/          # Policies and requirements
 │   │   ├── Outbox/                 # Domain event to outbox conversion
 │   │   ├── BackgroundJobs/         # Quartz jobs and scheduler
 │   │   ├── Database/               # DbContext, configurations, migrations
 │   │   ├── Realtime/               # SignalR hubs
-│   │   └── Common/                 # Behaviors, endpoints, email, helpers
+│   │   ├── Settings/               # Strongly typed app settings
+│   │   └── Common/                 # Behaviors, endpoints, middleware, email, helpers
 │   └── Tickly.Web/                 # React + Vite frontend
 │       └── src/
-│           ├── Pages/              # Home, Dashboard, Todos, History, ...
+│           ├── Pages/              # Home, Dashboard, Todos, History, Profile, Sessions, ...
 │           ├── Components/         # UI building blocks
 │           ├── context/            # Auth, app data, Pomodoro state
+│           ├── hooks/              # Shared hooks (due countdown, cooldowns, ...)
 │           └── api/                # Axios client, token refresh, mock API
 ├── tests/
 │   ├── Tickly.UnitTests/           # Handler and domain tests (SQLite in-memory)
 │   └── Tickly.ArchitectureTests/   # ArchUnitNET rules
-├── system/                         # Requirements specification
+├── docs/screenshots/               # Images used in this README
+├── .github/workflows/              # CI
 ├── docker-compose.yml
 └── Tickly.slnx
 ```
@@ -313,7 +284,7 @@ All routes are served under `/api`. Interactive documentation is available throu
 </details>
 
 <details>
-<summary><b>Users</b></summary>
+<summary><b>Users and sessions</b></summary>
 
 | Method | Route |
 | --- | --- |
@@ -325,6 +296,9 @@ All routes are served under `/api`. Interactive documentation is available throu
 | GET | `/users/verify-email-change/{userId}/{tokenId}` |
 | POST | `/users/cancel-email-change` |
 | POST | `/users/delete-account` |
+| GET | `/users/sessions` |
+| DELETE | `/users/sessions/{sessionId}` |
+| POST | `/users/sessions/revoke-others` |
 
 </details>
 
@@ -355,8 +329,8 @@ All routes are served under `/api`. Interactive documentation is available throu
 | GET | `/progress` |
 | GET | `/progress/history` |
 | POST | `/progress/history/clear` |
-| POST | `/progress/history/clear-by-day/{date}` |
-| POST | `/progress/history/delete-selected` |
+| POST | `/progress/history/clear-by-day` |
+| POST | `/progress/history/clear-selected` |
 
 </details>
 
@@ -384,6 +358,8 @@ All routes are served under `/api`. Interactive documentation is available throu
 | POST | `/notifications/read-all` |
 | DELETE | `/notifications/{id}` |
 | POST | `/notifications/clear` |
+| POST | `/notifications/clear-by-day` |
+| POST | `/notifications/clear-selected` |
 
 </details>
 
@@ -468,7 +444,7 @@ Business rules are tunable through the `Scoring`, `Pomodoro`, `Todos`, `Identity
 dotnet test Tickly.slnx
 ```
 
-- **Unit tests:** handler and domain tests that run against SQLite in-memory with NSubstitute and Shouldly. They cover authentication flows, todos, scoring, Pomodoro rules and notifications.
+- **Unit tests:** more than 300 handler and domain test cases that run against SQLite in-memory with NSubstitute and Shouldly. They cover authentication flows, sessions, todos, scoring, Pomodoro rules and notifications.
 - **Architecture tests:** ArchUnitNET rules for module dependencies, naming conventions, visibility, design and feature colocation.
 
 Frontend checks:
